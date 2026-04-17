@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>📊 数据统计 — 带薪拉屎助手</title>
+  <!--
+    使用 Chart.js 4.x CDN 绘制图表。
+    如在无网络环境运行，请将 chart.umd.min.js 下载到本地并修改 src。
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── 全局变量 ────────────────────────────────────── */
+    :root {
+      --bg:         #FFF8E1;
+      --card:       #FFFFFF;
+      --brown:      #5D4037;
+      --brown-light:#8D6E63;
+      --gold:       #F9A825;
+      --gold-light: #FFF9C4;
+      --green:      #388E3C;
+      --red:        #C62828;
+      --blue:       #1565C0;
+      --purple:     #6A1B9A;
+      --text:       #3E2723;
+      --muted:      #8D6E63;
+      --border:     #D7CCC8;
+      --radius:     14px;
+      --shadow:     0 4px 16px rgba(93,64,55,.12);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+                   'Microsoft YaHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    /* ── Header ─────────────────────────────────────── */
+    .header {
+      background: var(--brown);
+      color: #fff;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header a  { color: rgba(255,255,255,.75); text-decoration: none; font-size: 14px; }
+    .header a:hover { color: #fff; }
+    .header h1 { font-size: 18px; flex: 1; }
+
+    /* ── 关键指标卡片行 ─────────────────────────────── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      background: linear-gradient(135deg, var(--gold), #FFB300);
+      padding: 16px;
+    }
+    @media (max-width: 520px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    }
+    .kpi-item {
+      text-align: center;
+      padding: 8px 4px;
+    }
+    .kpi-item .val {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--brown);
+      line-height: 1;
+    }
+    .kpi-item .lbl {
+      font-size: 11px;
+      color: var(--brown);
+      margin-top: 4px;
+      opacity: .8;
+    }
+
+    /* ── 主体容器 ────────────────────────────────────── */
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+    /* ── 图表卡片 ────────────────────────────────────── */
+    .chart-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .chart-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--brown);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .chart-title .sub {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    /* ── 双列布局（宽屏） ────────────────────────────── */
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .row-2 { grid-template-columns: 1fr; }
+    }
+
+    /* ── 画布容器（控制最大高度，避免在移动端太大） ── */
+    .canvas-wrap {
+      position: relative;
+      height: 240px;       /* 图表高度固定，Chart.js 会自适应宽度 */
+    }
+    .canvas-wrap.tall { height: 300px; }
+    .canvas-wrap.short { height: 180px; }
+
+    /* ── 空状态提示 ──────────────────────────────────── */
+    .no-data {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 200px;
+      color: var(--muted);
+      font-size: 14px;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .no-data .icon { font-size: 40px; }
+
+    /* ── 返回按钮 ─────────────────────────────────────── */
+    .back-btn {
+      display: block;
+      text-align: center;
+      padding: 14px;
+      background: var(--brown);
+      color: #fff;
+      border-radius: var(--radius);
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    /* ── 图例补充说明 ─────────────────────────────────── */
+    .legend-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+      text-align: right;
+    }
+
+    /* ── 可横向滚动 Canvas 容器 ─────────────────────── */
+    .scroll-canvas-wrap {
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 6px;
+    }
+    .scroll-canvas-wrap canvas {
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* ── 热点图图例色块 ─────────────────────────────── */
+    .heatmap-legend {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 10px;
+      justify-content: flex-end;
+    }
+    .heatmap-legend .swatch {
+      width: 13px; height: 13px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* ── K线缩放按钮 ────────────────────────────────── */
+    .zoom-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .zoom-btn {
+      background: var(--border);
+      border: none;
+      border-radius: 6px;
+      padding: 4px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      color: var(--brown);
+      font-weight: 700;
+      transition: background .15s;
+    }
+    .zoom-btn:hover { background: var(--gold-light); }
+    .zoom-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ── K线图例 ────────────────────────────────────── */
+    .kline-legend {
+      display: flex;
+      gap: 16px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .kline-legend .dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 2px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* ── 浮动 Tooltip ────────────────────────────────── */
+    .canvas-tooltip {
+      position: fixed;
+      background: rgba(62,39,35,.92);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.6;
+      padding: 7px 11px;
+      border-radius: 8px;
+      pointer-events: none;
+      white-space: nowrap;
+      display: none;
+      z-index: 9999;
+      box-shadow: 0 4px 12px rgba(0,0,0,.25);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────── -->
+<div class="header">
+  <a href="/">← 返回首页</a>
+  <h1>📊 数据统计</h1>
+</div>
+
+<!-- ── 关键指标 KPI ─────────────────────────────────────── -->
+<div class="kpi-grid">
+  <div class="kpi-item">
+    <div class="val" id="kpi-total">{{ stats.total_count }}</div>
+    <div class="lbl">总次数</div>
+  </div>
+  <div class="kpi-item">
+    <div class="val" id="kpi-paid">{{ stats.paid_count }}</div>
+    <div class="lbl">带薪次数</div>
+  </div>
+  <div class="kpi-item">
+    <!--带薪总时长，转为分钟显示-->
+    <div class="val" id="kpi-paid-min">{{ (stats.paid_duration / 60) | round(0) | int }}</div>
+    <div class="lbl">带薪时长(分)</div>
+  </div>
+  <div class="kpi-item">
+    <!--平均时长，转为分钟显示-->
+    <div class="val" id="kpi-avg">{{ (stats.avg_duration / 60) | round(1) }}</div>
+    <div class="lbl">平均时长(分)</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ══ 图表 1：日趋势（跨全宽） ══════════════════════ -->
+  <div class="chart-card">
+    <div class="chart-title">
+      📅 最近 30 天排便趋势
+      <span class="sub">— 次数 & 带薪时长</span>
+    </div>
+    <div class="canvas-wrap tall">
+      <canvas id="chartDaily"></canvas>
+    </div>
+    <div class="legend-hint">蓝色柱 = 次数（左轴） &nbsp;|&nbsp; 橙色线 = 带薪时长分钟（右轴）</div>
+  </div>
+
+  <!-- ══ 图表 2+3：两列布局 ═════════════════════════════ -->
+  <div class="row-2">
+
+    <!-- 图表 2：带薪占比甜甜圈 -->
+    <div class="chart-card">
+      <div class="chart-title">💰 带薪 vs 非带薪</div>
+      <div class="canvas-wrap short" id="paidWrap">
+        <canvas id="chartPaid"></canvas>
+      </div>
+      <p id="paidSummary" style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px;"></p>
+    </div>
+
+    <!-- 图表 3：排便状态分布 -->
+    <div class="chart-card">
+      <div class="chart-title">🚦 排便状态分布</div>
+      <div class="canvas-wrap short">
+        <canvas id="chartStatus"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ 图表 4：24 小时时段分布（跨全宽） ═══════════ -->
+  <div class="chart-card">
+    <div class="chart-title">
+      🕐 一天 24 小时排便时段分布
+      <span class="sub">— 哪个时段最活跃？</span>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="chartHourly"></canvas>
+    </div>
+    <div class="legend-hint">深色 = 带薪次数 &nbsp;|&nbsp; 浅色 = 非带薪次数</div>
+  </div>
+
+  <!-- ══ 图表 5+6：两列布局 ═════════════════════════════ -->
+  <div class="row-2">
+
+    <!-- 图表 5：TOP 10 地点 -->
+    <div class="chart-card">
+      <div class="chart-title">📍 TOP 10 排便地点</div>
+      <div class="canvas-wrap" id="locationWrap">
+        <canvas id="chartLocations"></canvas>
+      </div>
+    </div>
+
+    <!-- 图表 6：周均时长趋势 -->
+    <div class="chart-card">
+      <div class="chart-title">
+        📈 近 12 周平均单次时长
+        <span class="sub">（分钟）</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="chartWeekly"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ 图表 7：热点图（GitHub 风格） ════════════════════ -->
+  <div class="chart-card">
+    <div class="chart-title">
+      🔥 排便热点图
+      <span class="sub">— 过去一年每日频次（GitHub 风格）</span>
+    </div>
+    <div class="scroll-canvas-wrap">
+      <canvas id="canvasHeatmap"></canvas>
+    </div>
+    <div class="heatmap-legend">
+      少
+      <span class="swatch" style="background:#EEEADE;border:1px solid #D7CCC8"></span>
+      <span class="swatch" style="background:#FFF3C4"></span>
+      <span class="swatch" style="background:#FFB300"></span>
+      <span class="swatch" style="background:#8D6E63"></span>
+      <span class="swatch" style="background:#5D4037"></span>
+      多
+    </div>
+  </div>
+
+  <!-- ══ 图表 8：K 线时间轴 ═════════════════════════════ -->
+  <div class="chart-card">
+    <div class="chart-title">
+      📊 排便时间轴（K 线图）
+      <span class="sub">— 近 90 天 · Y轴=时刻 · 色块=每次排便</span>
+    </div>
+    <div class="zoom-bar">
+      <button class="zoom-btn" id="btnZoomIn">＋ 放大</button>
+      <button class="zoom-btn" id="btnZoomOut">－ 缩小</button>
+      <span class="zoom-label">（拖动滚动条查看更多日期）</span>
+    </div>
+    <div class="scroll-canvas-wrap" id="timelineScrollWrap">
+      <canvas id="canvasTimeline"></canvas>
+    </div>
+    <div class="kline-legend">
+      <span><span class="dot" style="background:rgba(56,142,60,0.85);border:1px solid #2E7D32"></span>带薪（9:00–18:00）</span>
+      <span><span class="dot" style="background:rgba(21,101,192,0.75);border:1px solid #0D47A1"></span>非带薪</span>
+      <span><span class="dot" style="background:rgba(249,168,37,0.15);border:1px solid rgba(249,168,37,0.6)"></span>工作时段背景（09:00–18:00）</span>
+    </div>
+  </div>
+
+  <div class="nav-links" style="display:flex;gap:12px;margin-bottom:12px;">
+    <a href="/history" style="flex:1;display:block;text-align:center;padding:12px;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(93,64,55,.12);text-decoration:none;color:#5D4037;font-size:14px;font-weight:600;">📜 历史记录</a>
+    <a href="/achievements" style="flex:1;display:block;text-align:center;padding:12px;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(93,64,55,.12);text-decoration:none;color:#5D4037;font-size:14px;font-weight:600;">🏆 成就列表</a>
+  </div>
+  <a class="back-btn" href="/">🏠 返回首页</a>
+</div>
+
+<!-- 热点图 tooltip（全局固定定位） -->
+<div class="canvas-tooltip" id="heatmapTooltip"></div>
+<!-- K 线图 tooltip -->
+<div class="canvas-tooltip" id="timelineTooltip"></div>
+
+<!-- 服务端注入的图表数据，使用 application/json 类型规避特殊字符问题 -->
+<script id="chartRawData" type="application/json">{{ chart_json | safe }}</script>
+
+<script>
+/* =======================================================
+   stats.html — Chart.js 图表初始化
+   =======================================================
+   所有数据由服务端通过 Jinja2 注入，不需要额外的
+   AJAX 请求。chartData 包含全部图表所需数据结构。
+   ======================================================= */
+
+// 服务端注入的图表数据（通过 <script type="application/json"> 安全读取，
+// 避免地点名含单引号等特殊字符时破坏 JSON.parse('...') 写法）
+const chartData = JSON.parse(document.getElementById('chartRawData').textContent);
+
+const D = chartData;
+
+/* ── 统一主题色 ─────────────────────────────────────── */
+const C = {
+  brown:   '#5D4037',
+  gold:    '#F9A825',
+  green:   '#388E3C',
+  greenLt: 'rgba(56,142,60,0.2)',
+  blue:    '#1565C0',
+  blueLt:  'rgba(21,101,192,0.15)',
+  red:     '#C62828',
+  redLt:   'rgba(198,40,40,0.2)',
+  orange:  '#E65100',
+  orangeLt:'rgba(230,81,0,0.2)',
+  muted:   '#8D6E63',
+  gridLine:'rgba(188,170,164,0.3)',
+};
+
+/* ── Chart.js 全局默认 ──────────────────────────────── */
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = C.muted;
+
+/* ── 工具：判断数据全为 0 ────────────────────────────── */
+const allZero = arr => arr.every(v => v === 0);
+
+/* ── 工具：空状态替换 ────────────────────────────────── */
+function showNoData(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const wrap = canvas.parentElement;
+  canvas.style.display = 'none';
+  wrap.insertAdjacentHTML('beforeend',
+    '<div class="no-data"><div class="icon">🚽</div><p>暂无数据，打卡后即可看到图表</p></div>'
+  );
+}
+
+/* =======================================================
+   图表 1：日趋势 — 次数（柱）+ 带薪时长（折线，双Y轴）
+   ======================================================= */
+(function renderDaily() {
+  const { labels, counts, paid_minutes } = D.daily_trend;
+  if (allZero(counts)) { showNoData('chartDaily'); return; }
+
+  // 标签截取：只显示 MM/DD
+  const shortLabels = labels.map(d => d.slice(5));
+
+  new Chart(document.getElementById('chartDaily'), {
+    data: {
+      labels: shortLabels,
+      datasets: [
+        {
+          type: 'bar',
+          label: '次数',
+          data: counts,
+          backgroundColor: C.blueLt,
+          borderColor: C.blue,
+          borderWidth: 1.5,
+          borderRadius: 4,
+          yAxisID: 'yCount',
+          order: 2,
+        },
+        {
+          type: 'line',
+          label: '带薪时长(分)',
+          data: paid_minutes,
+          borderColor: C.orange,
+          backgroundColor: C.orangeLt,
+          borderWidth: 2,
+          pointRadius: 2,
+          fill: true,
+          tension: 0.4,
+          yAxisID: 'yPaid',
+          order: 1,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, padding: 12 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => ctx.dataset.label + ': ' + ctx.parsed.y +
+              (ctx.dataset.yAxisID === 'yPaid' ? ' 分钟' : ' 次'),
+          },
+        },
+      },
+      scales: {
+        x: {
+          grid: { color: C.gridLine },
+          ticks: {
+            maxTicksLimit: 15,
+            maxRotation: 0,
+          },
+        },
+        yCount: {
+          type: 'linear',
+          position: 'left',
+          beginAtZero: true,
+          ticks: { stepSize: 1, precision: 0 },
+          grid: { color: C.gridLine },
+          title: { display: true, text: '次数', color: C.blue },
+        },
+        yPaid: {
+          type: 'linear',
+          position: 'right',
+          beginAtZero: true,
+          grid: { drawOnChartArea: false },
+          title: { display: true, text: '带薪时长（分）', color: C.orange },
+        },
+      },
+    },
+  });
+})();
+
+
+/* =======================================================
+   图表 2：带薪占比 — 甜甜圈图
+   ======================================================= */
+(function renderPaid() {
+  const { count_paid, count_unpaid, duration_paid, duration_unpaid } = D.paid_ratio;
+  const total = count_paid + count_unpaid;
+  if (total === 0) { showNoData('chartPaid'); return; }
+
+  const pct = (count_paid / total * 100).toFixed(1);
+  document.getElementById('paidSummary').textContent =
+    `带薪 ${count_paid} 次 / 非带薪 ${count_unpaid} 次 | 带薪占比 ${pct}%`;
+
+  new Chart(document.getElementById('chartPaid'), {
+    type: 'doughnut',
+    data: {
+      labels: ['带薪 ✅', '非带薪 ❌'],
+      datasets: [{
+        data: [count_paid, count_unpaid],
+        backgroundColor: [C.green, C.red],
+        hoverBackgroundColor: ['#2E7D32', '#B71C1C'],
+        borderWidth: 2,
+        borderColor: '#fff',
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12, padding: 10 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const pct = (ctx.parsed / total * 100).toFixed(1);
+              return ` ${ctx.label}: ${ctx.parsed} 次 (${pct}%)`;
+            },
+          },
+        },
+      },
+    },
+  });
+})();
+
+
+/* =======================================================
+   图表 3：排便状态分布 — 水平柱状图
+   ======================================================= */
+(function renderStatus() {
+  const { labels, counts } = D.status;
+  if (allZero(counts)) { showNoData('chartStatus'); return; }
+
+  const colors = ['#388E3C', '#1565C0', '#C62828']; // 顺畅/正常/艰难
+
+  new Chart(document.getElementById('chartStatus'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: '次数',
+        data: counts,
+        backgroundColor: colors,
+        borderRadius: 6,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      indexAxis: 'y',        // 水平柱状图
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: { label: ctx => ` ${ctx.parsed.x} 次` },
+        },
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { stepSize: 1, precision: 0 },
+          grid: { color: C.gridLine },
+        },
+        y: { grid: { color: C.gridLine } },
+      },
+    },
+  });
+})();
+
+
+/* =======================================================
+   图表 4：24 小时时段分布 — 堆叠柱状图
+   ======================================================= */
+(function renderHourly() {
+  const { labels, counts, paid_counts } = D.hourly;
+  if (allZero(counts)) { showNoData('chartHourly'); return; }
+
+  // 非带薪 = 总次数 - 带薪次数
+  const unpaid_counts = counts.map((c, i) => c - paid_counts[i]);
+
+  // 高亮工作时段（9-18时）的背景
+  const bgColors = labels.map((_, i) =>
+    (i >= 9 && i < 18) ? 'rgba(249,168,37,0.08)' : 'transparent'
+  );
+
+  new Chart(document.getElementById('chartHourly'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '带薪',
+          data: paid_counts,
+          backgroundColor: C.green,
+          borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 4, bottomRight: 4 },
+          stack: 'total',
+        },
+        {
+          label: '非带薪',
+          data: unpaid_counts,
+          backgroundColor: C.blueLt,
+          borderColor: C.blue,
+          borderWidth: 1,
+          borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
+          stack: 'total',
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12 } },
+        tooltip: {
+          mode: 'index',
+          callbacks: {
+            title: ctxArr => ctxArr[0].label + '（工作时段：9-18时）',
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} 次`,
+          },
+        },
+      },
+      scales: {
+        x: { stacked: true, grid: { color: C.gridLine } },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          ticks: { stepSize: 1, precision: 0 },
+          grid: { color: C.gridLine },
+        },
+      },
+    },
+  });
+})();
+
+
+/* =======================================================
+   图表 5：TOP 10 地点 — 水平柱状图
+   ======================================================= */
+(function renderLocations() {
+  const { labels, counts } = D.top_locations;
+  if (!labels.length || allZero(counts)) { showNoData('chartLocations'); return; }
+
+  // 生成渐变色（棕色系列，从深到浅）
+  const bgColors = counts.map((_, i) => {
+    const alpha = 1 - i * 0.07;
+    return `rgba(93,64,55,${Math.max(alpha, 0.3)})`;
+  });
+
+  new Chart(document.getElementById('chartLocations'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: '次数',
+        data: counts,
+        backgroundColor: bgColors,
+        borderRadius: 4,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: { label: ctx => ` ${ctx.parsed.x} 次` },
+        },
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { stepSize: 1, precision: 0 },
+          grid: { color: C.gridLine },
+        },
+        y: {
+          ticks: {
+            // 地点名称可能较长，截断显示
+            callback: val => {
+              const label = D.top_locations.labels[val];
+              return label && label.length > 8 ? label.slice(0, 8) + '…' : label;
+            },
+          },
+          grid: { color: C.gridLine },
+        },
+      },
+    },
+  });
+})();
+
+
+/* =======================================================
+   图表 6：近 12 周平均时长 — 折线图
+   ======================================================= */
+(function renderWeekly() {
+  const { labels, avg_minutes } = D.weekly_avg;
+  if (allZero(avg_minutes)) { showNoData('chartWeekly'); return; }
+
+  new Chart(document.getElementById('chartWeekly'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: '周均时长（分）',
+        data: avg_minutes,
+        borderColor: C.gold,
+        backgroundColor: C.orangeLt,
+        borderWidth: 2.5,
+        pointBackgroundColor: C.brown,
+        pointRadius: 4,
+        fill: true,
+        tension: 0.4,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: { label: ctx => ` ${ctx.parsed.y} 分钟` },
+        },
+      },
+      scales: {
+        x: {
+          grid: { color: C.gridLine },
+          ticks: {
+            maxRotation: 30,
+            callback: (_, i) => {
+              // 只显示每隔一个周标签，避免拥挤
+              const lbl = labels[i];
+              return i % 2 === 0 ? lbl : '';
+            },
+          },
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: C.gridLine },
+          title: { display: true, text: '分钟' },
+        },
+      },
+    },
+  });
+})();
+
+
+/* =======================================================
+   辅助：Canvas 兼容版圆角矩形
+   （原生 roundRect 仅 Chrome 99+ / Firefox 112+ 支持，
+   此实现兼容旧版浏览器）
+   ======================================================= */
+function rrect(ctx, x, y, w, h, r) {
+  r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+  if (r < 0) r = 0;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y,     x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x,     y + h, r);
+  ctx.arcTo(x,     y + h, x,     y,     r);
+  ctx.arcTo(x,     y,     x + w, y,     r);
+  ctx.closePath();
+}
+
+
+/* =======================================================
+   图表 7：热点图 — GitHub 风格贡献热点图
+   - 52 列（周）× 7 行（周一到周日）
+   - 颜色：次数越多越深（奶油色→深棕色）
+   - 鼠标悬浮显示日期和次数
+   ======================================================= */
+(function renderHeatmap() {
+  const canvas = document.getElementById('canvasHeatmap');
+  if (!canvas) return;
+
+  const cells     = D.heatmap.cells;     // [{date, count}, ...] 升序
+  const maxCount  = D.heatmap.max_count;
+
+  /* ── 布局常量 ─────────────────────────────────────── */
+  const CELL = 13, GAP = 2, STRIDE = CELL + GAP;
+  const Y_LABEL_W = 22;   // 左侧星期标签列宽
+  const X_LABEL_H = 18;   // 顶部月份标签行高
+
+  /* ── 计算起始星期偏移（周一=0，周日=6） ─────────── */
+  const startDateObj = new Date(cells[0].date + 'T00:00:00');
+  // JS getDay(): 0=Sun, 1=Mon ... 6=Sat → 转换为 ISO: Mon=0 ... Sun=6
+  const startDow = (startDateObj.getDay() + 6) % 7;
+
+  const totalSlots = startDow + cells.length;
+  const cols       = Math.ceil(totalSlots / 7);
+
+  canvas.width  = Y_LABEL_W + cols * STRIDE;
+  canvas.height = X_LABEL_H + 7 * STRIDE + 2;
+
+  const ctx = canvas.getContext('2d');
+
+  /* ── 颜色函数（5 级渐变，棕金主题） ─────────────── */
+  function cellColor(count) {
+    if (count === 0 || maxCount === 0) return '#EEEADE';
+    const t = count / maxCount;
+    if (t < 0.2)  return '#FFF3C4';
+    if (t < 0.45) return '#FFD54F';
+    if (t < 0.70) return '#FFB300';
+    if (t < 0.90) return '#8D6E63';
+    return '#5D4037';
+  }
+
+  /* ── 绘制月份标签 ─────────────────────────────────── */
+  const MON_NAMES = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  ctx.font      = '10px sans-serif';
+  ctx.fillStyle = '#8D6E63';
+  ctx.textAlign = 'left';
+  let lastMonth = -1;
+  let lastMonthCol = -99;
+  for (let i = 0; i < cells.length; i++) {
+    const slot = startDow + i;
+    const col  = Math.floor(slot / 7);
+    const row  = slot % 7;
+    const month = parseInt(cells[i].date.slice(5, 7), 10) - 1;
+    if (month !== lastMonth && row === 0 && col - lastMonthCol > 1) {
+      ctx.fillText(MON_NAMES[month], Y_LABEL_W + col * STRIDE, 12);
+      lastMonth    = month;
+      lastMonthCol = col;
+    }
+  }
+
+  /* ── 绘制星期标签（周一、周三、周五、周日） ─────── */
+  const DOW_NAMES = ['一','二','三','四','五','六','日'];
+  ctx.font      = '9px sans-serif';
+  ctx.fillStyle = '#8D6E63';
+  ctx.textAlign = 'right';
+  [0, 2, 4, 6].forEach(row => {
+    const y = X_LABEL_H + row * STRIDE + CELL;
+    ctx.fillText(DOW_NAMES[row], Y_LABEL_W - 4, y);
+  });
+
+  /* ── 绘制格子 ─────────────────────────────────────── */
+  for (let i = 0; i < cells.length; i++) {
+    const slot  = startDow + i;
+    const col   = Math.floor(slot / 7);
+    const row   = slot % 7;
+    const cx    = Y_LABEL_W + col * STRIDE;
+    const cy    = X_LABEL_H + row * STRIDE;
+    ctx.fillStyle = cellColor(cells[i].count);
+    rrect(ctx, cx, cy, CELL, CELL, 2);
+    ctx.fill();
+  }
+
+  /* ── Tooltip 交互 ─────────────────────────────────── */
+  const tooltip = document.getElementById('heatmapTooltip');
+  canvas.addEventListener('mousemove', function(e) {
+    const rect   = canvas.getBoundingClientRect();
+    const scaleX = canvas.width  / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const mx     = (e.clientX - rect.left) * scaleX;
+    const my     = (e.clientY - rect.top)  * scaleY;
+
+    const col = Math.floor((mx - Y_LABEL_W) / STRIDE);
+    const row = Math.floor((my - X_LABEL_H) / STRIDE);
+
+    if (col < 0 || row < 0 || row >= 7) { tooltip.style.display = 'none'; return; }
+
+    // 确认鼠标在格子内（不在 gap 上）
+    const xInStride = (mx - Y_LABEL_W) - col * STRIDE;
+    const yInStride = (my - X_LABEL_H) - row * STRIDE;
+    if (xInStride > CELL || yInStride > CELL) { tooltip.style.display = 'none'; return; }
+
+    const cellIdx = col * 7 + row - startDow;
+    if (cellIdx < 0 || cellIdx >= cells.length) { tooltip.style.display = 'none'; return; }
+
+    const c = cells[cellIdx];
+    tooltip.textContent = `${c.date}：${c.count} 次`;
+    tooltip.style.display = 'block';
+    tooltip.style.left = (e.clientX + 14) + 'px';
+    tooltip.style.top  = (e.clientY - 32) + 'px';
+  });
+  canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+})();
+
+
+/* =======================================================
+   图表 8：K 线时间轴
+   - Y 轴：0-24 小时（0:00 在顶部 → 24:00 在底部）
+   - X 轴：最近 90 天日期
+   - 每条排便 = 一个圆角色块（带薪=绿，非带薪=蓝）
+   - 9:00-18:00 工作时段背景高亮
+   - 缩放：btnZoomIn / btnZoomOut 调整每日列宽
+   - 滚动：CSS overflow-x: auto 提供原生拖动/滑动
+   ======================================================= */
+(function renderTimeline() {
+  const canvas   = document.getElementById('canvasTimeline');
+  if (!canvas) return;
+
+  const sessions = D.timeline.sessions;
+  const totalDays = D.timeline.days;
+  const startDate = D.timeline.start_date;
+
+  /* ── 无数据处理 ────────────────────────────────────── */
+  if (sessions.length === 0) {
+    canvas.style.display = 'none';
+    canvas.parentElement.insertAdjacentHTML('beforeend',
+      '<div class="no-data"><div class="icon">🚽</div><p>暂无数据，打卡后即可看到时间轴</p></div>'
+    );
+    return;
+  }
+
+  /* ── 布局常量 ─────────────────────────────────────── */
+  const Y_AXIS_W  = 44;   // Y 轴（时刻标签）宽
+  const X_AXIS_H  = 30;   // X 轴（日期标签）高
+  const TOP_PAD   = 8;    // 图表区顶部留白
+  const CANVAS_H  = 420;  // 画布总高
+  const PLOT_H    = CANVAS_H - X_AXIS_H - TOP_PAD; // 可绘区高
+
+  let cellW = 14;  // 每日列宽（px），可由缩放按钮调整
+
+  /* ── 构建日期→列索引映射 ────────────────────────── */
+  const dateToCol = {};
+  const startObj  = new Date(startDate + 'T00:00:00');
+  for (let i = 0; i < totalDays; i++) {
+    const d = new Date(startObj);
+    d.setDate(d.getDate() + i);
+    dateToCol[d.toISOString().slice(0, 10)] = i;
+  }
+
+  /* ── 分钟值 → Y 坐标 ─────────────────────────────── */
+  const minToY = min => TOP_PAD + (min / 1440) * PLOT_H;
+
+  /* ── 绘制函数 ─────────────────────────────────────── */
+  function draw() {
+    const canvasW = Y_AXIS_W + totalDays * cellW;
+    canvas.width  = canvasW;
+    canvas.height = CANVAS_H;
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvasW, CANVAS_H);
+
+    /* 工作时段背景（9:00–18:00） */
+    ctx.fillStyle = 'rgba(249,168,37,0.10)';
+    ctx.fillRect(Y_AXIS_W, minToY(540), totalDays * cellW, minToY(1080) - minToY(540));
+
+    /* 水平网格线（每 2 小时一条） */
+    for (let h = 0; h <= 24; h += 2) {
+      const y = minToY(h * 60);
+      const isWork = (h === 9 || h === 18);
+      ctx.strokeStyle = isWork ? 'rgba(249,168,37,0.6)' : 'rgba(188,170,164,0.25)';
+      ctx.lineWidth   = isWork ? 1 : 0.8;
+      ctx.setLineDash(isWork ? [5, 3] : []);
+      ctx.beginPath();
+      ctx.moveTo(Y_AXIS_W, y);
+      ctx.lineTo(canvasW,  y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    /* 竖向日期分隔线（浅色） */
+    ctx.strokeStyle = 'rgba(188,170,164,0.18)';
+    ctx.lineWidth   = 0.6;
+    for (let i = 0; i <= totalDays; i++) {
+      const x = Y_AXIS_W + i * cellW;
+      ctx.beginPath();
+      ctx.moveTo(x, TOP_PAD);
+      ctx.lineTo(x, CANVAS_H - X_AXIS_H);
+      ctx.stroke();
+    }
+
+    /* 排便色块 */
+    sessions.forEach(s => {
+      const col = dateToCol[s.date];
+      if (col === undefined) return;
+
+      const x  = Y_AXIS_W + col * cellW + 1;
+      const w  = Math.max(cellW - 2, 2);
+      const y1 = minToY(s.start_min);
+      const y2 = minToY(s.end_min);
+      const h  = Math.max(y2 - y1, 3);
+
+      ctx.fillStyle   = s.is_paid ? 'rgba(56,142,60,0.85)' : 'rgba(21,101,192,0.75)';
+      ctx.strokeStyle = s.is_paid ? '#2E7D32'               : '#0D47A1';
+      ctx.lineWidth   = 0.5;
+      rrect(ctx, x, y1, w, h, Math.min(3, w / 2, h / 2));
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    /* ── Y 轴覆盖层（遮住格子左侧溢出） ────────────── */
+    ctx.fillStyle = '#FFF8E1';
+    ctx.fillRect(0, 0, Y_AXIS_W, CANVAS_H);
+
+    /* Y 轴分隔线 */
+    ctx.strokeStyle = '#D7CCC8';
+    ctx.lineWidth   = 1;
+    ctx.beginPath();
+    ctx.moveTo(Y_AXIS_W, 0);
+    ctx.lineTo(Y_AXIS_W, CANVAS_H - X_AXIS_H + 4);
+    ctx.stroke();
+
+    /* Y 轴时刻标签 */
+    ctx.font      = '10px sans-serif';
+    ctx.fillStyle = '#8D6E63';
+    ctx.textAlign = 'right';
+    for (let h = 0; h <= 24; h += 2) {
+      const y     = minToY(h * 60);
+      const label = String(h).padStart(2, '0') + ':00';
+      ctx.fillText(label, Y_AXIS_W - 4, y + 4);
+    }
+
+    /* ── X 轴（底部日期标签） ────────────────────────── */
+    ctx.fillStyle = '#8D6E63';
+    ctx.textAlign = 'center';
+    ctx.font      = '9px sans-serif';
+    let lastLblX  = -999;
+    for (let i = 0; i < totalDays; i++) {
+      const d = new Date(startObj);
+      d.setDate(d.getDate() + i);
+      const day   = d.getDate();
+      const month = d.getMonth() + 1;
+      const x     = Y_AXIS_W + i * cellW + cellW / 2;
+
+      // 月初、首日、或足够稀疏时绘制标签
+      const showLabel = (day === 1) || (i === 0) ||
+                        (cellW >= 12 && day % 7 === 1) ||
+                        (cellW >= 24);
+      if (showLabel && x - lastLblX > 22) {
+        const label = (day === 1 || i === 0) ? `${month}/${day}` : String(day);
+        ctx.fillText(label, x, CANVAS_H - 8);
+        ctx.strokeStyle = 'rgba(188,170,164,0.5)';
+        ctx.lineWidth   = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, CANVAS_H - X_AXIS_H + 2);
+        ctx.lineTo(x, CANVAS_H - X_AXIS_H + 7);
+        ctx.stroke();
+        lastLblX = x;
+      }
+    }
+
+    /* X 轴分隔线 */
+    ctx.strokeStyle = '#D7CCC8';
+    ctx.lineWidth   = 1;
+    ctx.beginPath();
+    ctx.moveTo(Y_AXIS_W, CANVAS_H - X_AXIS_H + 2);
+    ctx.lineTo(canvasW,  CANVAS_H - X_AXIS_H + 2);
+    ctx.stroke();
+  }
+
+  draw();
+
+  /* ── 缩放按钮 ─────────────────────────────────────── */
+  document.getElementById('btnZoomIn').addEventListener('click', () => {
+    if (cellW < 40) { cellW = Math.min(cellW + (cellW < 14 ? 2 : 4), 40); draw(); }
+  });
+  document.getElementById('btnZoomOut').addEventListener('click', () => {
+    if (cellW > 4)  { cellW = Math.max(cellW - (cellW <= 14 ? 2 : 4), 4);  draw(); }
+  });
+
+  /* ── Tooltip 交互 ─────────────────────────────────── */
+  const tooltip = document.getElementById('timelineTooltip');
+
+  canvas.addEventListener('mousemove', function(e) {
+    const rect   = canvas.getBoundingClientRect();
+    const scaleX = canvas.width  / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const mx     = (e.clientX - rect.left) * scaleX;
+    const my     = (e.clientY - rect.top)  * scaleY;
+
+    if (mx < Y_AXIS_W || my < TOP_PAD || my > CANVAS_H - X_AXIS_H) {
+      tooltip.style.display = 'none';
+      return;
+    }
+
+    const colIdx = Math.floor((mx - Y_AXIS_W) / cellW);
+    const minute = Math.round(((my - TOP_PAD) / PLOT_H) * 1440);
+    if (colIdx < 0 || colIdx >= totalDays) { tooltip.style.display = 'none'; return; }
+
+    const hoverD = new Date(startObj);
+    hoverD.setDate(hoverD.getDate() + colIdx);
+    const hoverDate = hoverD.toISOString().slice(0, 10);
+
+    const hit = sessions.find(s =>
+      s.date === hoverDate &&
+      s.start_min <= minute &&
+      s.end_min >= minute
+    );
+
+    if (hit) {
+      const sh = String(Math.floor(hit.start_min / 60)).padStart(2, '0');
+      const sm = String(hit.start_min % 60).padStart(2, '0');
+      const eh = String(Math.floor(hit.end_min / 60)).padStart(2, '0');
+      const em = String(hit.end_min % 60).padStart(2, '0');
+      const durMin = Math.round(hit.duration / 60);
+      tooltip.innerHTML =
+        `<b>${hit.date}</b>　${sh}:${sm} – ${eh}:${em}<br>` +
+        `${hit.is_paid ? '✅ 带薪' : '❌ 非带薪'} · ${durMin} 分钟<br>` +
+        `📍 ${hit.location} · ${hit.status}` +
+        (hit.note !== '无' ? ` · ${hit.note}` : '');
+      tooltip.style.display = 'block';
+      tooltip.style.left = (e.clientX + 16) + 'px';
+      tooltip.style.top  = (e.clientY - 50) + 'px';
+    } else {
+      tooltip.style.display = 'none';
+    }
+  });
+  canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+})();
+
+</script>
+</body>
+</html>

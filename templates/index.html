@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>💩 带薪拉屎助手</title>
+  <style>
+    /* ── 全局变量与重置 ─────────────────────────────── */
+    :root {
+      --bg:         #FFF8E1;
+      --card:       #FFFFFF;
+      --brown:      #5D4037;
+      --brown-light:#8D6E63;
+      --gold:       #F9A825;
+      --gold-light: #FFF9C4;
+      --green:      #388E3C;
+      --red:        #C62828;
+      --text:       #3E2723;
+      --muted:      #8D6E63;
+      --border:     #D7CCC8;
+      --radius:     14px;
+      --shadow:     0 4px 16px rgba(93,64,55,.12);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+                   'Microsoft YaHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    /* ── 顶部 Header ─────────────────────────────────── */
+    .header {
+      background: var(--brown);
+      color: #fff;
+      text-align: center;
+      padding: 20px 16px 16px;
+    }
+    .header h1 { font-size: 22px; letter-spacing: 2px; }
+    .header p  { font-size: 13px; opacity: .75; margin-top: 4px; }
+
+    /* ── 今日统计 Banner ────────────────────────────── */
+    .today-banner {
+      background: linear-gradient(135deg, var(--gold), #FFB300);
+      color: var(--brown);
+      text-align: center;
+      padding: 14px 16px;
+      font-weight: 700;
+    }
+    .today-banner .big { font-size: 36px; line-height: 1; }
+    .today-banner .label { font-size: 13px; margin-top: 4px; }
+
+    /* ── 主体容器 ────────────────────────────────────── */
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+    /* ── 卡片组件 ────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ── 表单控件 ────────────────────────────────────── */
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--brown-light);
+      margin-bottom: 6px;
+    }
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      color: var(--text);
+      background: #FAFAFA;
+      outline: none;
+      transition: border-color .2s;
+      -webkit-appearance: none;
+    }
+    .form-group input:focus,
+    .form-group select:focus { border-color: var(--brown); background: #fff; }
+
+    /* ── 计时器 ─────────────────────────────────────── */
+    .timer-display {
+      text-align: center;
+      font-size: 64px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      color: var(--brown);
+      letter-spacing: 4px;
+      padding: 10px 0 4px;
+      font-family: 'Courier New', monospace;
+    }
+    .timer-status {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 20px;
+      margin-bottom: 16px;
+    }
+
+    /* ── 大按钮 ─────────────────────────────────────── */
+    .btn-main {
+      display: block;
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 2px;
+      transition: transform .1s, opacity .2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-main:active { transform: scale(.97); }
+    .btn-start { background: var(--green); color: #fff; }
+    .btn-end   { background: var(--red);   color: #fff; }
+    .btn-main:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── 底部导航 ───────────────────────────────────── */
+    .nav-links {
+      display: flex;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .nav-links a {
+      flex: 1;
+      display: block;
+      text-align: center;
+      padding: 12px;
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      text-decoration: none;
+      color: var(--brown);
+      font-size: 14px;
+      font-weight: 600;
+      transition: background .2s;
+    }
+    .nav-links a:hover { background: var(--gold-light); }
+
+    /* ── 成就弹窗 ───────────────────────────────────── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.55);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 340px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 8px 40px rgba(0,0,0,.25);
+      animation: popIn .3s ease;
+    }
+    @keyframes popIn {
+      from { transform: scale(.8); opacity: 0; }
+      to   { transform: scale(1);  opacity: 1; }
+    }
+    .modal-icon { font-size: 52px; }
+    .modal-title { font-size: 18px; font-weight: 700; margin: 10px 0 6px; color: var(--brown); }
+    .modal-paid {
+      font-size: 15px; margin: 8px 0 14px;
+      padding: 6px 14px; border-radius: 20px;
+      display: inline-block; font-weight: 600;
+    }
+    .paid-yes   { background: #E8F5E9; color: var(--green); }
+    .paid-no    { background: #FFEBEE; color: var(--red);   }
+    .ach-list   { margin: 10px 0 18px; }
+    .ach-item {
+      background: var(--gold-light);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      text-align: left;
+    }
+    .ach-item .ach-name  { font-weight: 700; font-size: 15px; color: var(--brown); }
+    .ach-item .ach-desc  { font-size: 12px;  color: var(--muted); margin-top: 2px; }
+    .ach-item .ach-badge {
+      float: right;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: var(--brown-light);
+      color: #fff;
+    }
+    .btn-close {
+      background: var(--brown);
+      color: #fff;
+      border: none;
+      padding: 12px 36px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── 顶部 Header ─────────────────────────────────────── -->
+<div class="header">
+  <h1>💩 带薪拉屎助手</h1>
+  <p>记录每一次正当摸鱼 · 解锁专属成就</p>
+</div>
+
+<!-- ── 今日计数 Banner ─────────────────────────────────── -->
+<div class="today-banner">
+  <div class="big" id="today-count">{{ today_count }}</div>
+  <div class="label">今日已蹲（次）</div>
+</div>
+
+<div class="container">
+
+  <!-- ── 打卡信息填写卡片 ─────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">📝 填写信息</div>
+
+    <div class="form-group">
+      <label for="location">📍 排便地点</label>
+      <input
+        type="text"
+        id="location"
+        placeholder="公司厕所"
+        value="公司厕所"
+        maxlength="50"
+      />
+    </div>
+
+    <div class="form-group">
+      <label for="status">💫 排便状态</label>
+      <select id="status">
+        <option value="顺畅">🚀 顺畅 — 一泻千里</option>
+        <option value="正常" selected>🙂 正常 — 按部就班</option>
+        <option value="艰难">😤 艰难 — 任重道远</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="note">📓 备注</label>
+      <select id="note">
+        <option value="无">🤫 无（纯粹享受）</option>
+        <option value="刷手机">📱 刷手机</option>
+        <option value="思考人生">🤔 思考人生</option>
+        <option value="无手机">🧘 无手机（返璞归真）</option>
+        <option value="唱歌">🎤 唱歌/外放</option>
+        <option value="意外之喜">😲 意外之喜（本想放屁…）</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ── 计时与打卡卡片 ───────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">⏱ 计时打卡</div>
+
+    <!-- 实时计时显示 -->
+    <div class="timer-display" id="timer">00:00</div>
+    <div class="timer-status" id="timer-status">点击「开始拉屎」启动计时</div>
+
+    <!-- 开始/结束大按钮（同一个元素，通过 JS 切换样式/文字） -->
+    <button
+      class="btn-main btn-start"
+      id="main-btn"
+      onclick="handleMainBtn()"
+    >
+      🚽 开始拉屎
+    </button>
+  </div>
+
+  <!-- ── 底部导航 ─────────────────────────────────────── -->
+  <div class="nav-links">
+    <a href="/history">📜 历史</a>
+    <a href="/stats">📊 统计</a>
+    <a href="/achievements">🏆 成就</a>
+  </div>
+
+</div><!-- /container -->
+
+<!-- ── 成就解锁弹窗 ──────────────────────────────────── -->
+<div class="modal-overlay" id="result-modal">
+  <div class="modal-box">
+    <div class="modal-icon">🎉</div>
+    <div class="modal-title">记录已保存！</div>
+    <div class="modal-paid" id="paid-badge"></div>
+    <div class="ach-list" id="ach-list"></div>
+    <button class="btn-close" onclick="closeModal()">好的！</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   带薪拉屎助手 — 前端逻辑
+   =====================================================
+   状态机：idle → running → idle
+     idle    : 未开始，显示「开始拉屎」
+     running : 计时中，显示「结束拉屎」
+   ===================================================== */
+
+let startTime = null;       // Date 对象，记录开始时刻
+let timerInterval = null;   // setInterval 句柄
+
+/* ── 日期格式化为 "YYYY-MM-DD HH:MM:SS" ─────────────── */
+function fmtDate(d) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ` +
+         `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/* ── 更新计时器显示 ─────────────────────────────────── */
+function updateTimer() {
+  const elapsed = Math.floor((Date.now() - startTime) / 1000);
+  const m = Math.floor(elapsed / 60);
+  const s = elapsed % 60;
+  document.getElementById('timer').textContent =
+    String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+
+/* ── 开始计时 ───────────────────────────────────────── */
+function startPoop() {
+  startTime = new Date();
+  timerInterval = setInterval(updateTimer, 1000);
+
+  const btn = document.getElementById('main-btn');
+  btn.textContent = '⏹ 结束拉屎';
+  btn.className = 'btn-main btn-end';
+
+  document.getElementById('timer-status').textContent = '计时中… 请勿关闭页面';
+}
+
+/* ── 结束计时并提交 ─────────────────────────────────── */
+async function stopPoop() {
+  clearInterval(timerInterval);
+  const endTime = new Date();
+  const duration = (endTime - startTime) / 1000; // 秒，保留 1 位小数
+
+  // 禁用按钮，防止重复提交
+  const btn = document.getElementById('main-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 保存中…';
+  document.getElementById('timer-status').textContent = '正在保存记录…';
+
+  const payload = {
+    start_time: fmtDate(startTime),
+    end_time:   fmtDate(endTime),
+    duration:   Math.round(duration * 10) / 10,
+    location:   document.getElementById('location').value.trim() || '公司厕所',
+    status:     document.getElementById('status').value,
+    note:       document.getElementById('note').value,
+  };
+
+  try {
+    const resp = await fetch('/api/records', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      alert('保存失败：' + (err.detail || '未知错误'));
+      resetUI();
+      return;
+    }
+
+    const data = await resp.json();
+    showResultModal(data);
+  } catch (e) {
+    alert('网络错误，请检查连接后重试');
+    resetUI();
+  }
+}
+
+/* ── 主按钮点击处理 ─────────────────────────────────── */
+function handleMainBtn() {
+  if (!startTime) {
+    startPoop();
+  } else {
+    stopPoop();
+  }
+}
+
+/* ── 重置 UI 到 idle 状态 ───────────────────────────── */
+function resetUI() {
+  startTime = null;
+  clearInterval(timerInterval);
+  const btn = document.getElementById('main-btn');
+  btn.disabled = false;
+  btn.textContent = '🚽 开始拉屎';
+  btn.className = 'btn-main btn-start';
+  document.getElementById('timer').textContent = '00:00';
+  document.getElementById('timer-status').textContent = '点击「开始拉屎」启动计时';
+}
+
+/* ── 展示结果弹窗 ────────────────────────────────────── */
+function showResultModal(data) {
+  // 更新今日次数
+  document.getElementById('today-count').textContent = data.today_count;
+
+  // 带薪标识
+  const paidBadge = document.getElementById('paid-badge');
+  paidBadge.textContent = data.is_paid ? '✅ 带薪！老板的钱' : '❌ 非带薪（下班/休息时间）';
+  paidBadge.className = 'modal-paid ' + (data.is_paid ? 'paid-yes' : 'paid-no');
+
+  // 成就列表
+  const achList = document.getElementById('ach-list');
+  achList.innerHTML = '';
+  if (data.newly_unlocked && data.newly_unlocked.length > 0) {
+    data.newly_unlocked.forEach(a => {
+      achList.innerHTML += `
+        <div class="ach-item">
+          <span class="ach-badge">${a.rarity}</span>
+          <div class="ach-name">🏆 ${a.name}</div>
+          <div class="ach-desc">${a.description}</div>
+        </div>`;
+    });
+  } else {
+    achList.innerHTML = '<p style="color:#8D6E63;font-size:13px;">本次未解锁新成就，继续加油！</p>';
+  }
+
+  document.getElementById('result-modal').classList.add('show');
+  resetUI();
+}
+
+/* ── 关闭弹窗 ───────────────────────────────────────── */
+function closeModal() {
+  document.getElementById('result-modal').classList.remove('show');
+}
+
+// 点击遮罩层也可关闭
+document.getElementById('result-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+</body>
+</html>

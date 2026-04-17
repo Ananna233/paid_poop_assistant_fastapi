@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>📜 历史记录 — 带薪拉屎助手</title>
+  <style>
+    /* ── 全局变量 ────────────────────────────────────── */
+    :root {
+      --bg:         #FFF8E1;
+      --card:       #FFFFFF;
+      --brown:      #5D4037;
+      --brown-light:#8D6E63;
+      --gold:       #F9A825;
+      --gold-light: #FFF9C4;
+      --green:      #388E3C;
+      --red:        #C62828;
+      --text:       #3E2723;
+      --muted:      #8D6E63;
+      --border:     #D7CCC8;
+      --radius:     14px;
+      --shadow:     0 4px 16px rgba(93,64,55,.12);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+                   'Microsoft YaHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    /* ── 顶部 Header ─────────────────────────────────── */
+    .header {
+      background: var(--brown);
+      color: #fff;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header a {
+      color: rgba(255,255,255,.75);
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .header a:hover { color: #fff; }
+    .header h1 { font-size: 18px; flex: 1; }
+
+    /* ── 统计 Banner ─────────────────────────────────── */
+    .stats-bar {
+      background: linear-gradient(135deg, var(--gold), #FFB300);
+      display: flex;
+      justify-content: space-around;
+      padding: 14px 8px;
+    }
+    .stat-item { text-align: center; }
+    .stat-item .val {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--brown);
+      line-height: 1;
+    }
+    .stat-item .lbl {
+      font-size: 11px;
+      color: var(--brown);
+      margin-top: 3px;
+      opacity: .8;
+    }
+
+    /* ── 主体容器 ────────────────────────────────────── */
+    .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+
+    /* ── 空状态 ─────────────────────────────────────── */
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty .big { font-size: 64px; margin-bottom: 12px; }
+    .empty p { font-size: 15px; }
+
+    /* ── 记录卡片 ────────────────────────────────────── */
+    .record-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      margin-bottom: 12px;
+      border-left: 4px solid var(--border);
+      position: relative;
+    }
+    .record-card.paid     { border-left-color: var(--green); }
+    .record-card.not-paid { border-left-color: var(--red); }
+
+    /* 顶部行：时间 + 带薪标识 */
+    .record-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .record-time {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .paid-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .paid-badge.yes { background: #E8F5E9; color: var(--green); }
+    .paid-badge.no  { background: #FFEBEE; color: var(--red);   }
+
+    /* 时长（最显眼） */
+    .record-duration {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--brown);
+      margin-bottom: 8px;
+    }
+
+    /* 标签行 */
+    .record-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: var(--gold-light);
+      color: var(--brown-light);
+      font-weight: 600;
+    }
+
+    /* 删除按钮 */
+    .btn-delete {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: none;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      color: var(--muted);
+      opacity: .4;
+      transition: opacity .2s;
+    }
+    .btn-delete:hover { opacity: 1; color: var(--red); }
+
+    /* ── 返回按钮 ─────────────────────────────────────── */
+    .back-btn {
+      display: block;
+      text-align: center;
+      padding: 14px;
+      background: var(--brown);
+      color: #fff;
+      border-radius: var(--radius);
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+    .back-btn:hover { opacity: .9; }
+
+    /* ── 确认删除对话框 ─────────────────────────────── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 300px;
+      width: 90%;
+      text-align: center;
+    }
+    .modal-box h3 { font-size: 16px; margin-bottom: 8px; }
+    .modal-box p  { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+    .modal-btns { display: flex; gap: 10px; }
+    .modal-btns button {
+      flex: 1; padding: 10px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn-cancel { background: var(--border); color: var(--text); }
+    .btn-confirm { background: var(--red); color: #fff; }
+  </style>
+</head>
+<body>
+
+<!-- ── 顶部 Header ─────────────────────────────────────── -->
+<div class="header">
+  <a href="/">← 返回首页</a>
+  <h1>📜 历史记录</h1>
+</div>
+
+<!-- ── 统计 Banner ─────────────────────────────────────── -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <div class="val">{{ stats.total_count }}</div>
+    <div class="lbl">总次数</div>
+  </div>
+  <div class="stat-item">
+    <div class="val">{{ stats.paid_count }}</div>
+    <div class="lbl">带薪次数</div>
+  </div>
+  <div class="stat-item">
+    {# 将总带薪时长转为分钟展示 #}
+    <div class="val">{{ (stats.paid_duration / 60) | round(0) | int }}</div>
+    <div class="lbl">带薪时长(分)</div>
+  </div>
+  <div class="stat-item">
+    <div class="val">{{ (stats.avg_duration / 60) | round(1) }}</div>
+    <div class="lbl">平均(分)</div>
+  </div>
+</div>
+
+<div class="container">
+
+  {% if records %}
+    {# ── 记录列表（服务端已按时间倒序排好） ─────────── #}
+    {% for r in records %}
+    <div class="record-card {{ 'paid' if r.is_paid else 'not-paid' }}" id="card-{{ r.id }}">
+
+      <!-- 删除按钮 -->
+      <button class="btn-delete" onclick="confirmDelete({{ r.id }})" title="删除此记录">🗑</button>
+
+      <!-- 顶部：时间范围 + 带薪标识 -->
+      <div class="record-head">
+        <div class="record-time">
+          {{ r.start_time }} → {{ r.end_time[11:] }}
+        </div>
+        {% if r.is_paid %}
+          <span class="paid-badge yes">✅ 带薪</span>
+        {% else %}
+          <span class="paid-badge no">❌ 非带薪</span>
+        {% endif %}
+      </div>
+
+      <!-- 时长（最显眼） -->
+      <div class="record-duration">{{ r.duration_str }}</div>
+
+      <!-- 标签：地点 / 状态 / 备注 -->
+      <div class="record-tags">
+        <span class="tag">📍 {{ r.location }}</span>
+        <span class="tag">{{ r.status }}</span>
+        {% if r.note != '无' %}
+          <span class="tag">{{ r.note }}</span>
+        {% endif %}
+      </div>
+
+    </div>
+    {% endfor %}
+
+  {% else %}
+    <!-- 空状态 -->
+    <div class="empty">
+      <div class="big">🚽</div>
+      <p>还没有记录，去首页打第一次卡吧！</p>
+    </div>
+  {% endif %}
+
+  <div class="nav-links" style="display:flex;gap:12px;margin-bottom:12px;">
+    <a href="/stats" style="flex:1;display:block;text-align:center;padding:12px;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(93,64,55,.12);text-decoration:none;color:#5D4037;font-size:14px;font-weight:600;">📊 数据统计</a>
+    <a href="/achievements" style="flex:1;display:block;text-align:center;padding:12px;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(93,64,55,.12);text-decoration:none;color:#5D4037;font-size:14px;font-weight:600;">🏆 成就列表</a>
+  </div>
+  <a class="back-btn" href="/">🏠 返回首页</a>
+</div>
+
+<!-- ── 删除确认弹窗 ──────────────────────────────────── -->
+<div class="modal-overlay" id="del-modal">
+  <div class="modal-box">
+    <h3>确认删除？</h3>
+    <p>删除后不可恢复，已解锁的成就不会受到影响。</p>
+    <div class="modal-btns">
+      <button class="btn-cancel"  onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="doDelete()">删除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── 删除记录逻辑 ─────────────────────────────────────── */
+let pendingDeleteId = null;
+
+function confirmDelete(id) {
+  pendingDeleteId = id;
+  document.getElementById('del-modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('del-modal').classList.remove('show');
+  pendingDeleteId = null;
+}
+
+async function doDelete() {
+  if (!pendingDeleteId) return;
+  closeModal();
+  try {
+    const resp = await fetch('/api/records/' + pendingDeleteId, { method: 'DELETE' });
+    if (resp.ok) {
+      // 动画移除卡片
+      const card = document.getElementById('card-' + pendingDeleteId);
+      if (card) {
+        card.style.transition = 'opacity .3s, max-height .3s';
+        card.style.opacity = '0';
+        card.style.maxHeight = '0';
+        card.style.overflow = 'hidden';
+        setTimeout(() => card.remove(), 350);
+      }
+    } else {
+      alert('删除失败，请重试');
+    }
+  } catch (e) {
+    alert('网络错误');
+  }
+}
+
+// 点遮罩关闭
+document.getElementById('del-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+</body>
+</html>
