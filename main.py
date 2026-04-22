@@ -6,11 +6,28 @@ main.py - 带薪拉屎助手入口
 """
 
 import os
+import sys
 import socket
 import threading
 
-PORT    = 9527
+PORT     = 9527
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+def _setup_sys_path():
+    """
+    p4a 运行 main.py 时从临时目录（tmpXXX/）启动，
+    poopapp/ 包在上一级（p4a 解压目录 ANDROID_PRIVATE/app/）里。
+    """
+    candidates = [
+        BASE_DIR,
+        os.path.dirname(BASE_DIR),  # 上一级目录，包含 poopapp/
+    ]
+    for _c in candidates:
+        _c = os.path.normpath(_c)
+        if _c and os.path.isdir(_c) and _c not in sys.path:
+            sys.path.insert(0, _c)
+
+_setup_sys_path()
 
 # ── Android 环境检测 ──────────────────────────────────────────
 try:
@@ -24,8 +41,8 @@ except ImportError:
 def create_app():
     from fastapi import FastAPI
     from fastapi.staticfiles import StaticFiles
-    from app.core import database as db
-    from app.api import pages, records, stats, achievements, users
+    from poopapp.core import database as db
+    from poopapp.api import pages, records, stats, achievements, users
 
     _app = FastAPI(title="带薪拉屎助手 API", version="1.0.0")
     _app.mount("/img", StaticFiles(directory=os.path.join(BASE_DIR, "img")), name="img")
@@ -45,6 +62,9 @@ def _run_server():
 
 # ── Android 模式 ──────────────────────────────────────────────
 if IS_ANDROID:
+    import socket as _socket
+    import traceback
+    import json as _json
     from kivy.app import App
     from kivy.clock import Clock
     from kivy.uix.label import Label
@@ -66,9 +86,81 @@ if IS_ANDROID:
     class PoopApp(App):
         def build(self):
             os.environ['POOP_DB_DIR'] = self.user_data_dir
-            threading.Thread(target=_run_server, daemon=True).start()
-            Clock.schedule_once(lambda dt: _show_webview(), 3)
-            return Label(text='💩 启动中…', font_size='24sp')
+            self._status_label = Label(text='💩 启动中…', font_size='20sp')
+            threading.Thread(target=self._start_server, daemon=True).start()
+            Clock.schedule_interval(self._poll_server, 1)
+            return self._status_label
+
+        def _write_diag(self):
+            """启动前写诊断信息，帮助定位 sys.path 问题"""
+            try:
+                ap  = os.environ.get('ANDROID_PRIVATE', 'NOT_SET')
+                pyb = os.path.join(BASE_DIR, '_python_bundle')
+                def _ls(d):
+                    try:
+                        return sorted(os.listdir(d)) if os.path.isdir(d) else 'NOT_DIR'
+                    except Exception as e:
+                        return str(e)
+                diag = {
+                    'BASE_DIR': BASE_DIR,
+                    'ANDROID_PRIVATE': ap,
+                    'sys_path': sys.path[:20],
+                    'BASE_DIR_ls': _ls(BASE_DIR),
+                    '_python_bundle_ls': _ls(pyb),
+                    '_python_bundle_modules_ls': _ls(os.path.join(pyb, 'modules')),
+                    'app_init_in_pyb_modules': os.path.isfile(
+                        os.path.join(pyb, 'modules', 'app', '__init__.py')
+                    ),
+                    'app_init_found_in_syspath': [
+                        d for d in sys.path
+                        if os.path.isfile(os.path.join(d, 'app', '__init__.py'))
+                    ],
+                }
+                log_path = os.path.join(self.user_data_dir, 'startup_diag.log')
+                with open(log_path, 'w') as f:
+                    _json.dump(diag, f, indent=2, ensure_ascii=False)
+            except Exception:
+                pass
+
+        def _start_server(self):
+            self._write_diag()
+            try:
+                os.chdir(BASE_DIR)
+                _run_server()
+            except Exception:
+                err = traceback.format_exc()
+                parent = os.path.dirname(BASE_DIR)
+                def _ls2(d):
+                    try: return sorted(os.listdir(d)) if os.path.isdir(d) else '(none)'
+                    except Exception as e: return str(e)
+                parent_ls  = _ls2(parent)
+                app_in_par = os.path.isfile(os.path.join(parent, 'app', '__init__.py')) or \
+                             os.path.isfile(os.path.join(parent, 'app', '__init__.pyc'))
+                found_app  = [d for d in sys.path
+                              if os.path.isfile(os.path.join(d, 'app', '__init__.py')) or
+                                 os.path.isfile(os.path.join(d, 'app', '__init__.pyc'))]
+                screen_text = (
+                    f'BASE={BASE_DIR}\n'
+                    f'parent_ls={str(parent_ls)[:120]}\n'
+                    f'app_in_parent={app_in_par}\n'
+                    f'app_found={found_app}\n\n'
+                    + '\n'.join(err.splitlines()[-4:])
+                )
+                log_path = os.path.join(self.user_data_dir, 'error.log')
+                with open(log_path, 'w') as f:
+                    f.write(screen_text + '\n\nFULL TRACEBACK:\n' + err)
+                Clock.schedule_once(
+                    lambda _dt: setattr(self._status_label, 'text', screen_text), 0
+                )
+
+        def _poll_server(self, dt):
+            try:
+                s = _socket.create_connection(('127.0.0.1', PORT), timeout=1)
+                s.close()
+                Clock.unschedule(self._poll_server)
+                _show_webview()
+            except OSError:
+                pass
 
     if __name__ == '__main__':
         PoopApp().run()
