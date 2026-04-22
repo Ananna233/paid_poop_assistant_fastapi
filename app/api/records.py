@@ -56,6 +56,7 @@ async def save_record_api(record: RecordCreate) -> RecordResponse:
     is_paid = calc_is_paid(record.start_time)
 
     # ── 3. 保存到数据库 ──────────────────────────────────────
+    user = db.get_user()
     record_id = db.save_record(
         start_time=record.start_time,
         end_time=record.end_time,
@@ -64,6 +65,8 @@ async def save_record_api(record: RecordCreate) -> RecordResponse:
         location=record.location.strip() or "公司厕所",
         status=record.status,
         note=record.note,
+        coordinate=record.coordinate.strip() or "未知地址",
+        user_id=user["user_id"] if user else None,
     )
 
     # ── 4. 拉取全量记录（升序，用于成就检测） ────────────────
@@ -124,6 +127,16 @@ async def get_records_api() -> dict:
     for r in records:
         r["duration_str"] = format_duration(r["duration"])
     return {"total": len(records), "records": records}
+
+
+@router.get(
+    "/locations",
+    summary="获取历史地点列表",
+    description="返回历史排便地点，按使用频次倒序，供前端下拉提示使用。",
+)
+async def get_locations_api() -> dict:
+    data = db.get_top_locations(20)
+    return {"locations": data["labels"]}
 
 
 @router.get(

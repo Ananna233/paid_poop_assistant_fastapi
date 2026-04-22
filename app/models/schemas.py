@@ -46,6 +46,11 @@ class RecordCreate(BaseModel):
         description="备注：无 / 刷手机 / 思考人生 / 无手机 / 唱歌 / 意外之喜",
         example="刷手机",
     )
+    coordinate: str = Field(
+        default="未知地址",
+        description="坐标地址（经纬度 + 详细地址，前端获取后传入）",
+        example="39.9042,116.4074 北京市东城区",
+    )
 
     class Config:
         json_schema_extra = {
@@ -56,8 +61,41 @@ class RecordCreate(BaseModel):
                 "location":   "公司厕所",
                 "status":     "正常",
                 "note":       "刷手机",
+                "coordinate": "未知地址",
             }
         }
+
+
+# ─────────────────────────────────────────────────────────────
+#  用户相关模型
+# ─────────────────────────────────────────────────────────────
+
+class UserSetup(BaseModel):
+    """首次设置用户昵称的请求体"""
+    nickname: str = Field(
+        default="",
+        max_length=30,
+        description="用户昵称，为空则随机生成",
+        example="打工小趴菜",
+    )
+
+
+class NicknameUpdate(BaseModel):
+    """修改昵称的请求体"""
+    nickname: str = Field(
+        ...,
+        min_length=1,
+        max_length=30,
+        description="新昵称，不能为空",
+        example="厕所战神",
+    )
+
+
+class UserResponse(BaseModel):
+    """用户信息响应体"""
+    user_id:     str = Field(..., description="用户唯一 ID（UUID）")
+    nickname:    str = Field(..., description="用户昵称")
+    create_time: str = Field(..., description="首次创建时间")
 
 
 class AchievementInfo(BaseModel):

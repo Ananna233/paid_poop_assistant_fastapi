@@ -124,6 +124,12 @@ ACHIEVEMENTS: list[dict] = [
         "description": "全城厕所都有你的痕迹",
         "condition": "累计排便地点达 50 个不同位置",
     },
+    # {
+    #     "id": "P03", "name": "800标兵奔北坡",
+    #     "rarity": "传说",  "category": "地点",  "hidden": False,
+    #     "description": "行走的厕所打卡机",
+    #     "condition": "累计排便地点达 800 个不同位置",
+    # },
     {
         "id": "P04", "name": "出差战神",
         "rarity": "稀有",  "category": "地点",  "hidden": False,
@@ -453,8 +459,9 @@ def check_achievements(
 
     unique_locations: set[str] = {r["location"] for r in all_records}
 
-    if len(unique_locations) >= 5:  try_unlock("P01")
-    if len(unique_locations) >= 50: try_unlock("P02")
+    if len(unique_locations) >= 5:   try_unlock("P01")
+    if len(unique_locations) >= 50:  try_unlock("P02")
+    if len(unique_locations) >= 800: try_unlock("P03")
 
     hotel_kws = ["酒店", "宾馆", "旅馆", "民宿", "客栈", "旅店"]
     if any(k in location for k in hotel_kws):

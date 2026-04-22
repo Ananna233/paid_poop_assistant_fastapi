@@ -11,14 +11,17 @@ app.core.database - 数据库操作模块
 
 import sqlite3
 import os
+import uuid
+import random
 from datetime import datetime, date
 from typing import Optional
 
-# 数据库文件路径（固定指向项目根目录，与 main.py 同级）
-DB_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "poop.db",
+# 数据库文件路径
+# Android 上通过 POOP_DB_DIR 环境变量指定可写目录，桌面默认用项目根目录
+_db_dir = os.environ.get("POOP_DB_DIR") or os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 )
+DB_PATH = os.path.join(_db_dir, "poop.db")
 
 
 def get_connection() -> sqlite3.Connection:
@@ -32,38 +35,122 @@ def get_connection() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    """
-    初始化数据库：创建所有必要的数据表（若不存在）。
-    在应用启动时自动调用，无需手动执行。
-    """
+    """初始化数据库：创建所有必要的数据表（若不存在）。"""
     conn = get_connection()
     cursor = conn.cursor()
+
+    # ── 用户配置表 ────────────────────────────────────────────────
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_config (
+            user_id     TEXT PRIMARY KEY,
+            nickname    TEXT NOT NULL,
+            create_time TEXT NOT NULL
+        )
+    """)
 
     # ── 排便记录表 ────────────────────────────────────────────────
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS records (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            start_time  TEXT    NOT NULL,              -- 开始时间 YYYY-MM-DD HH:MM:SS
-            end_time    TEXT    NOT NULL,              -- 结束时间 YYYY-MM-DD HH:MM:SS
-            duration    REAL    NOT NULL,              -- 时长（秒，保留1位小数）
-            is_paid     INTEGER NOT NULL DEFAULT 0,   -- 是否带薪 (1=带薪, 0=非带薪)
-            location    TEXT    NOT NULL DEFAULT '公司厕所',  -- 排便地点
-            status      TEXT    NOT NULL DEFAULT '正常',      -- 状态：顺畅/正常/艰难
-            note        TEXT    NOT NULL DEFAULT '无'         -- 备注：无/刷手机/思考人生/无手机/唱歌/意外之喜
+            start_time  TEXT    NOT NULL,
+            end_time    TEXT    NOT NULL,
+            duration    REAL    NOT NULL,
+            is_paid     INTEGER NOT NULL DEFAULT 0,
+            location    TEXT    NOT NULL DEFAULT '公司厕所',
+            status      TEXT    NOT NULL DEFAULT '正常',
+            note        TEXT    NOT NULL DEFAULT '无',
+            coordinate  TEXT    NOT NULL DEFAULT '未知地址',
+            user_id     TEXT
         )
     """)
+
+    # 兼容旧数据库：若缺少新字段则补充
+    for col, definition in [
+        ("coordinate", "TEXT NOT NULL DEFAULT '未知地址'"),
+        ("user_id",    "TEXT"),
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE records ADD COLUMN {col} {definition}")
+        except sqlite3.OperationalError:
+            pass  # 列已存在
 
     # ── 已解锁成就表 ──────────────────────────────────────────────
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS unlocked_achievements (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
-            achievement_id  TEXT    NOT NULL UNIQUE,   -- 成就 ID，如 T01、F01
-            unlock_time     TEXT    NOT NULL            -- 解锁时间 YYYY-MM-DD HH:MM:SS
+            achievement_id  TEXT    NOT NULL UNIQUE,
+            unlock_time     TEXT    NOT NULL
         )
     """)
 
     conn.commit()
     conn.close()
+
+
+# ─────────────────────────────────────────────────────────────
+#  用户配置 CRUD
+# ─────────────────────────────────────────────────────────────
+
+_NICKNAME_PREFIXES = ["拉屎达人", "摸鱼冠军", "厕所战神", "蹲坑大师", "带薪王者"]
+
+
+def _random_nickname() -> str:
+    prefix = random.choice(_NICKNAME_PREFIXES)
+    suffix = random.randint(1000, 9999)
+    return f"{prefix}_{suffix}"
+
+
+def has_user() -> bool:
+    """检查是否已有用户配置（首次启动判断）。"""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) FROM user_config")
+    count = cursor.fetchone()[0]
+    conn.close()
+    return count > 0
+
+
+def get_user() -> Optional[dict]:
+    """获取当前用户配置，无数据则返回 None。"""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM user_config LIMIT 1")
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def create_user(nickname: str = "") -> dict:
+    """创建用户配置（首次启动）。昵称为空则随机生成。"""
+    user_id = str(uuid.uuid4())
+    real_nickname = nickname.strip() or _random_nickname()
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO user_config (user_id, nickname, create_time) VALUES (?, ?, ?)",
+        (user_id, real_nickname, now),
+    )
+    conn.commit()
+    conn.close()
+    return {"user_id": user_id, "nickname": real_nickname, "create_time": now}
+
+
+def update_nickname(user_id: str, nickname: str) -> bool:
+    """更新用户昵称，返回是否成功。"""
+    new_nickname = nickname.strip()
+    if not new_nickname:
+        return False
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE user_config SET nickname = ? WHERE user_id = ?",
+        (new_nickname, user_id),
+    )
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
 
 
 # ─────────────────────────────────────────────────────────────
@@ -78,30 +165,18 @@ def save_record(
     location: str,
     status: str,
     note: str,
+    coordinate: str = "未知地址",
+    user_id: Optional[str] = None,
 ) -> int:
-    """
-    插入一条新的排便记录。
-
-    Args:
-        start_time: 开始时间，格式 YYYY-MM-DD HH:MM:SS
-        end_time:   结束时间，格式 YYYY-MM-DD HH:MM:SS
-        duration:   时长（秒）
-        is_paid:    1=带薪，0=非带薪
-        location:   排便地点
-        status:     排便状态（顺畅/正常/艰难）
-        note:       备注（无/刷手机/思考人生/无手机/唱歌/意外之喜）
-
-    Returns:
-        新记录的自增 ID
-    """
+    """插入一条新的排便记录，返回新记录的自增 ID。"""
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
         """
-        INSERT INTO records (start_time, end_time, duration, is_paid, location, status, note)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO records (start_time, end_time, duration, is_paid, location, status, note, coordinate, user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (start_time, end_time, duration, is_paid, location, status, note),
+        (start_time, end_time, duration, is_paid, location, status, note, coordinate, user_id),
     )
     record_id = cursor.lastrowid
     conn.commit()

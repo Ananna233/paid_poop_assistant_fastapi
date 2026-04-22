@@ -213,7 +213,7 @@ A: 删除 `poop.db` 文件，重启服务即可。
 
 ### Q: 如何添加新成就？
 
-A: 编辑 [achievements.py](achievements.py)：
+A: 编辑 [achievements.py](废弃文件/achievements.py)：
 
 1. 在 `ACHIEVEMENTS` 列表中添加成就定义
 2. 在 `check_achievements()` 函数中添加解锁逻辑

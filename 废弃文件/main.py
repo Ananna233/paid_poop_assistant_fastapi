@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.core import database as db
-from app.api import pages, records, stats, achievements
+from app.api import pages, records, stats, achievements, users
 
 
 # ─────────────────────────────────────────────────────────────
@@ -83,6 +83,7 @@ app.include_router(pages.router)
 app.include_router(records.router)
 app.include_router(stats.router)
 app.include_router(achievements.router)
+app.include_router(users.router)
 
 
 # ─────────────────────────────────────────────────────────────

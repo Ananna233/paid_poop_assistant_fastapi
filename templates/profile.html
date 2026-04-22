@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>👤 个人中心 — 带薪拉屎助手</title>
+  <style>
+    :root {
+      --bg:         #FFF8E1;
+      --card:       #FFFFFF;
+      --brown:      #5D4037;
+      --brown-light:#8D6E63;
+      --gold:       #F9A825;
+      --gold-light: #FFF9C4;
+      --green:      #388E3C;
+      --red:        #C62828;
+      --text:       #3E2723;
+      --muted:      #8D6E63;
+      --border:     #D7CCC8;
+      --radius:     14px;
+      --shadow:     0 4px 16px rgba(93,64,55,.12);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+                   'Microsoft YaHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    .header {
+      background: var(--brown);
+      color: #fff;
+      text-align: center;
+      padding: 20px 16px 16px;
+    }
+    .header h1 { font-size: 20px; letter-spacing: 2px; }
+
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px 20px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .info-row {
+      display: flex;
+      align-items: flex-start;
+      margin-bottom: 16px;
+      gap: 12px;
+    }
+    .info-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      min-width: 60px;
+      padding-top: 2px;
+      flex-shrink: 0;
+    }
+    .info-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-all;
+    }
+    .info-value.uid {
+      font-size: 12px;
+      font-family: monospace;
+      color: var(--brown-light);
+      background: var(--gold-light);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    /* ── 内联昵称编辑 ── */
+    .nickname-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+    .nickname-text {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .btn-edit-icon {
+      background: none;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 6px;
+      line-height: 1;
+      opacity: .7;
+      transition: opacity .15s, background .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-edit-icon:hover { opacity: 1; background: var(--gold-light); }
+
+    .nickname-edit-wrap {
+      display: none;
+      flex: 1;
+      align-items: center;
+      gap: 8px;
+    }
+    .nickname-edit-wrap.show { display: flex; }
+    .nickname-edit-input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1.5px solid var(--brown);
+      border-radius: 10px;
+      font-size: 15px;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+    }
+    .btn-confirm, .btn-cancel {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 16px;
+      cursor: pointer;
+      line-height: 1;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-confirm { background: var(--green); color: #fff; }
+    .btn-cancel  { background: var(--border); color: var(--text); }
+
+    .toast {
+      display: none;
+      margin-top: 10px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .toast.success { background: #E8F5E9; color: var(--green); display: block; }
+    .toast.error   { background: #FFEBEE; color: var(--red);   display: block; }
+
+    /* ── 关于卡片 ── */
+    .about-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .about-chevron {
+      font-size: 12px;
+      color: var(--muted);
+      transition: transform .2s;
+    }
+    .about-chevron.open { transform: rotate(180deg); }
+    .about-body {
+      display: none;
+      margin-top: 14px;
+    }
+    .about-body.open { display: block; }
+    .about-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+    }
+    .about-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .about-key { color: var(--muted); font-size: 13px; }
+    .about-val { font-weight: 600; color: var(--text); }
+
+    .nav-links {
+      display: flex;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .nav-links a {
+      flex: 1;
+      display: block;
+      text-align: center;
+      padding: 12px;
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      text-decoration: none;
+      color: var(--brown);
+      font-size: 14px;
+      font-weight: 600;
+      transition: background .2s;
+    }
+    .nav-links a:hover { background: var(--gold-light); }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>👤 个人中心</h1>
+</div>
+
+<div class="container">
+
+  <!-- 用户信息 -->
+  <div class="card">
+    <div class="card-title">📋 我的信息</div>
+
+    {% if user %}
+    <div class="info-row">
+      <div class="info-label">昵称</div>
+      <!-- 展示态 -->
+      <div class="nickname-row" id="nickname-display">
+        <span class="nickname-text" id="nickname-text">{{ user.nickname }}</span>
+        <button class="btn-edit-icon" onclick="startEdit()" title="修改昵称">🖊</button>
+      </div>
+      <!-- 编辑态 -->
+      <div class="nickname-edit-wrap" id="nickname-edit">
+        <input
+          class="nickname-edit-input"
+          id="nickname-input"
+          type="text"
+          maxlength="30"
+          placeholder="输入新昵称"
+        />
+        <button class="btn-confirm" onclick="saveNickname()" title="确认">✅</button>
+        <button class="btn-cancel"  onclick="cancelEdit()"  title="取消">✖</button>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <div class="info-row">
+      <div class="info-label">用户 ID</div>
+      <div class="info-value uid">…{{ user.user_id[-6:] }}</div>
+    </div>
+    <div class="info-row" style="margin-bottom:0">
+      <div class="info-label">加入时间</div>
+      <div class="info-value" style="font-size:14px;font-weight:400;">{{ user.create_time }}</div>
+    </div>
+    {% else %}
+    <p style="color:var(--muted);font-size:14px;text-align:center;padding:16px 0;">
+      尚未设置用户信息，请返回首页完成初始化。
+    </p>
+    {% endif %}
+  </div>
+
+  <!-- 关于 -->
+  <div class="card">
+    <div class="about-header" onclick="toggleAbout()">
+      <div class="card-title" style="margin-bottom:0">ℹ️ 关于</div>
+      <span class="about-chevron" id="about-chevron">▼</span>
+    </div>
+    <div class="about-body" id="about-body">
+      <div class="about-row">
+        <span class="about-key">版本号</span>
+        <span class="about-val">v{{ version }}</span>
+      </div>
+      <div class="about-row">
+        <span class="about-key">带薪拉屎艺术家</span>
+        <span class="about-val">dyy</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导航 -->
+  <div class="nav-links">
+    <a href="/">🏠 返回首页</a>
+    <a href="/history">📜 历史记录</a>
+  </div>
+
+</div>
+
+<script>
+function toggleAbout() {
+  document.getElementById('about-body').classList.toggle('open');
+  document.getElementById('about-chevron').classList.toggle('open');
+}
+
+function startEdit() {
+  const input = document.getElementById('nickname-input');
+  input.value = document.getElementById('nickname-text').textContent;
+  document.getElementById('nickname-display').style.display = 'none';
+  document.getElementById('nickname-edit').classList.add('show');
+  input.focus();
+}
+
+function cancelEdit() {
+  document.getElementById('nickname-edit').classList.remove('show');
+  document.getElementById('nickname-display').style.display = '';
+}
+
+async function saveNickname() {
+  const input = document.getElementById('nickname-input').value.trim();
+  const toast = document.getElementById('toast');
+  if (!input) {
+    toast.textContent = '昵称不能为空';
+    toast.className = 'toast error';
+    setTimeout(() => { toast.className = 'toast'; }, 2500);
+    return;
+  }
+  try {
+    const resp = await fetch('/api/user/nickname', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname: input }),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      document.getElementById('nickname-text').textContent = data.nickname;
+      cancelEdit();
+      toast.textContent = '✅ 昵称修改成功！';
+      toast.className = 'toast success';
+    } else {
+      const err = await resp.json();
+      toast.textContent = '❌ ' + (err.detail || '修改失败');
+      toast.className = 'toast error';
+    }
+  } catch (e) {
+    toast.textContent = '❌ 网络错误，请重试';
+    toast.className = 'toast error';
+  }
+  setTimeout(() => { toast.className = 'toast'; }, 2500);
+}
+
+document.getElementById('nickname-input')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveNickname();
+  if (e.key === 'Escape') cancelEdit();
+});
+</script>
+</body>
+</html>
