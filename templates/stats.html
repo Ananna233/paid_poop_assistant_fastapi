@@ -394,6 +394,13 @@
   <a class="back-btn" href="/">🏠 返回首页</a>
 </div>
 
+<!-- 回到顶部按钮 -->
+<button id="scrollTopBtn" onclick="window.scrollTo({top:0,behavior:'smooth'})"
+  style="display:none;position:fixed;bottom:24px;right:20px;width:44px;height:44px;
+         border-radius:50%;background:#5D4037;color:#fff;border:none;font-size:22px;
+         box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;z-index:200;
+         line-height:44px;text-align:center;">↑</button>
+
 <!-- 热点图 tooltip（全局固定定位） -->
 <div class="canvas-tooltip" id="heatmapTooltip"></div>
 <!-- K 线图 tooltip -->
@@ -1152,6 +1159,11 @@ function rrect(ctx, x, y, w, h, r) {
   });
   canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
 })();
+
+window.addEventListener('scroll', function() {
+  document.getElementById('scrollTopBtn').style.display =
+    window.scrollY > 300 ? 'block' : 'none';
+});
 
 </script>
 </body>

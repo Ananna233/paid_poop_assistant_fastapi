@@ -5,11 +5,7 @@ poopapp.api.pages - HTML 页面路由
 """
 
 import os
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib  # type: ignore[no-redef]
+import re
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
@@ -26,11 +22,21 @@ templates = Jinja2Templates(directory=os.path.join(_BASE, "templates"))
 
 
 def _read_version() -> str:
-    try:
-        with open(os.path.join(_BASE, "pyproject.toml"), "rb") as f:
-            return tomllib.load(f)["project"]["version"]
-    except Exception:
-        return "1.0.0"
+    # 优先从 buildozer.spec 读取（打包时会被 include 进去）
+    for spec_path in (
+            os.path.join(_BASE, "buildozer.spec"),
+            os.path.join(os.path.dirname(_BASE), "buildozer.spec"),
+    ):
+        try:
+            with open(spec_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    m = re.match(r"^\s*version\s*=\s*(\S+)", line)
+                    if m:
+                        return m.group(1)
+        except Exception:
+            pass
+    return "1.0.6"
+
 
 APP_VERSION = _read_version()
 
@@ -44,9 +50,8 @@ APP_VERSION = _read_version()
 async def index(request: Request) -> HTMLResponse:
     today_count = db.get_today_count()
     return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={"request": request, "today_count": today_count},
+        "index.html",
+        {"request": request, "today_count": today_count},
     )
 
 
@@ -62,9 +67,8 @@ async def history_page(request: Request) -> HTMLResponse:
         r["duration_str"] = format_duration(r["duration"])
     stats = db.get_stats()
     return templates.TemplateResponse(
-        request=request,
-        name="history.html",
-        context={"request": request, "records": records, "stats": stats},
+        "history.html",
+        {"request": request, "records": records, "stats": stats},
     )
 
 
@@ -83,9 +87,8 @@ async def achievements_page(request: Request) -> HTMLResponse:
         cat = a["category"]
         categories.setdefault(cat, []).append(a)
     return templates.TemplateResponse(
-        request=request,
-        name="achievements.html",
-        context={
+        "achievements.html",
+        {
             "request": request,
             "categories": categories,
             "total": len(all_achievements),
@@ -105,9 +108,8 @@ async def stats_page(request: Request) -> HTMLResponse:
     chart_data = db.get_chart_data()
     chart_json = _json.dumps(chart_data, ensure_ascii=False)
     return templates.TemplateResponse(
-        request=request,
-        name="stats.html",
-        context={"request": request, "chart_json": chart_json, "stats": chart_data["base_stats"]},
+        "stats.html",
+        {"request": request, "chart_json": chart_json, "stats": chart_data["base_stats"]},
     )
 
 
@@ -120,7 +122,6 @@ async def stats_page(request: Request) -> HTMLResponse:
 async def profile_page(request: Request) -> HTMLResponse:
     user = db.get_user()
     return templates.TemplateResponse(
-        request=request,
-        name="profile.html",
-        context={"request": request, "user": user, "version": APP_VERSION},
+        "profile.html",
+        {"request": request, "user": user, "version": APP_VERSION},
     )

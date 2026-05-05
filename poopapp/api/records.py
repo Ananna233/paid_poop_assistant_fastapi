@@ -37,22 +37,7 @@ async def save_record_api(record: RecordCreate) -> RecordResponse:
     3. JS 调用本接口提交数据
     4. 前端根据返回的 `newly_unlocked` 展示成就弹窗
     """
-    # ── 1. 校验状态和备注值 ───────────────────────────────────
-    valid_statuses = {"顺畅", "正常", "艰难"}
-    valid_notes    = {"无", "刷手机", "思考人生", "无手机", "唱歌", "意外之喜"}
-
-    if record.status not in valid_statuses:
-        raise HTTPException(
-            status_code=422,
-            detail=f"状态值非法，允许的值：{valid_statuses}",
-        )
-    if record.note not in valid_notes:
-        raise HTTPException(
-            status_code=422,
-            detail=f"备注值非法，允许的值：{valid_notes}",
-        )
-
-    # ── 2. 判断是否带薪 ──────────────────────────────────────
+    # ── 1. 判断是否带薪 ──────────────────────────────────────
     is_paid = calc_is_paid(record.start_time)
 
     # ── 3. 保存到数据库 ──────────────────────────────────────
@@ -137,6 +122,30 @@ async def get_records_api() -> dict:
 async def get_locations_api() -> dict:
     data = db.get_top_locations(20)
     return {"locations": data["labels"]}
+
+
+@router.get(
+    "/statuses",
+    summary="获取历史排便状态列表",
+    description="返回历史中用过的排便状态，按频次倒序。",
+)
+async def get_statuses_api() -> dict:
+    records = db.get_all_records()
+    from collections import Counter
+    counter = Counter(r["status"] for r in records if r.get("status"))
+    return {"statuses": [s for s, _ in counter.most_common(20)]}
+
+
+@router.get(
+    "/notes",
+    summary="获取历史备注列表",
+    description="返回历史中用过的备注，按频次倒序。",
+)
+async def get_notes_api() -> dict:
+    records = db.get_all_records()
+    from collections import Counter
+    counter = Counter(r["note"] for r in records if r.get("note"))
+    return {"notes": [n for n, _ in counter.most_common(20)]}
 
 
 @router.get(

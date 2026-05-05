@@ -36,61 +36,61 @@
       background: var(--brown);
       color: #fff;
       text-align: center;
-      padding: 20px 16px 16px;
+      padding: 10px 16px 8px;
     }
-    .header h1 { font-size: 22px; letter-spacing: 2px; }
-    .header p  { font-size: 13px; opacity: .75; margin-top: 4px; }
+    .header h1 { font-size: 18px; letter-spacing: 2px; }
+    .header p  { font-size: 11px; opacity: .75; margin-top: 2px; }
 
     /* ── 今日统计 Banner ────────────────────────────── */
     .today-banner {
       background: linear-gradient(135deg, var(--gold), #FFB300);
       color: var(--brown);
       text-align: center;
-      padding: 14px 16px;
+      padding: 8px 16px;
       font-weight: 700;
     }
-    .today-banner .big { font-size: 36px; line-height: 1; }
-    .today-banner .label { font-size: 13px; margin-top: 4px; }
+    .today-banner .big { font-size: 28px; line-height: 1; }
+    .today-banner .label { font-size: 11px; margin-top: 2px; }
 
     /* ── 主体容器 ────────────────────────────────────── */
-    .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+    .container { max-width: 480px; margin: 0 auto; padding: 10px 12px; padding-bottom: 76px; }
 
     /* ── 卡片组件 ────────────────────────────────────── */
     .card {
       background: var(--card);
       border-radius: var(--radius);
       box-shadow: var(--shadow);
-      padding: 20px;
-      margin-bottom: 16px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
     }
     .card-title {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 1px;
-      margin-bottom: 14px;
+      margin-bottom: 8px;
       display: flex;
       align-items: center;
       gap: 6px;
     }
 
     /* ── 表单控件 ────────────────────────────────────── */
-    .form-group { margin-bottom: 14px; }
+    .form-group { margin-bottom: 8px; }
     .form-group label {
       display: block;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--brown-light);
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
     .form-group input,
     .form-group select {
       width: 100%;
-      padding: 10px 14px;
+      padding: 8px 12px;
       border: 1.5px solid var(--border);
       border-radius: 10px;
-      font-size: 15px;
+      font-size: 14px;
       color: var(--text);
       background: #FAFAFA;
       outline: none;
@@ -130,30 +130,30 @@
     /* ── 计时器 ─────────────────────────────────────── */
     .timer-display {
       text-align: center;
-      font-size: 64px;
+      font-size: 52px;
       font-variant-numeric: tabular-nums;
       font-weight: 800;
       color: var(--brown);
       letter-spacing: 4px;
-      padding: 10px 0 4px;
+      padding: 4px 0 0;
       font-family: 'Courier New', monospace;
     }
     .timer-status {
       text-align: center;
-      font-size: 13px;
+      font-size: 12px;
       color: var(--muted);
-      min-height: 20px;
-      margin-bottom: 16px;
+      min-height: 18px;
+      margin-bottom: 10px;
     }
 
     /* ── 大按钮 ─────────────────────────────────────── */
     .btn-main {
       display: block;
       width: 100%;
-      padding: 16px;
+      padding: 13px;
       border: none;
       border-radius: var(--radius);
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
       cursor: pointer;
       letter-spacing: 2px;
@@ -165,26 +165,32 @@
     .btn-end   { background: var(--red);   color: #fff; }
     .btn-main:disabled { opacity: .5; cursor: not-allowed; }
 
-    /* ── 底部导航 ───────────────────────────────────── */
+    /* ── 底部导航（固定在屏幕底部） ─────────────────── */
     .nav-links {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
       display: flex;
-      gap: 12px;
-      margin-top: 4px;
+      gap: 0;
+      background: var(--card);
+      box-shadow: 0 -2px 12px rgba(93,64,55,.15);
+      z-index: 100;
+      padding: 6px 8px;
+      gap: 8px;
     }
     .nav-links a {
       flex: 1;
       display: block;
       text-align: center;
-      padding: 12px;
-      background: var(--card);
+      padding: 10px 4px;
+      background: transparent;
       border-radius: var(--radius);
-      box-shadow: var(--shadow);
       text-decoration: none;
       color: var(--brown);
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
       transition: background .2s;
     }
+    .nav-links a:active { background: var(--bg); }
     .nav-links a:hover { background: var(--gold-light); }
 
     /* ── 成就弹窗 ───────────────────────────────────── */
@@ -343,23 +349,36 @@
 
     <div class="form-group">
       <label for="status">💫 排便状态</label>
-      <select id="status">
-        <option value="顺畅">🚀 顺畅 — 一泻千里</option>
-        <option value="正常" selected>🙂 正常 — 按部就班</option>
-        <option value="艰难">😤 艰难 — 任重道远</option>
-      </select>
+      <div class="location-wrap">
+        <input
+          type="text"
+          id="status"
+          placeholder="🙂 正常 — 按部就班"
+          value="🙂 正常 — 按部就班"
+          maxlength="50"
+          autocomplete="off"
+          oninput="filterStatus()"
+          onfocus="openStatusDropdown()"
+        />
+        <div class="location-dropdown" id="status-dropdown"></div>
+      </div>
     </div>
 
     <div class="form-group">
       <label for="note">📓 备注</label>
-      <select id="note">
-        <option value="无">🤫 无（纯粹享受）</option>
-        <option value="刷手机">📱 刷手机</option>
-        <option value="思考人生">🤔 思考人生</option>
-        <option value="无手机">🧘 无手机（返璞归真）</option>
-        <option value="唱歌">🎤 唱歌/外放</option>
-        <option value="意外之喜">😲 意外之喜（本想放屁…）</option>
-      </select>
+      <div class="location-wrap">
+        <input
+          type="text"
+          id="note"
+          placeholder="🤫 无（纯粹享受）"
+          value="🤫 无（纯粹享受）"
+          maxlength="50"
+          autocomplete="off"
+          oninput="filterNote()"
+          onfocus="openNoteDropdown()"
+        />
+        <div class="location-dropdown" id="note-dropdown"></div>
+      </div>
     </div>
   </div>
 
@@ -490,8 +509,8 @@ async function stopPoop() {
     end_time:    fmtDate(endTime),
     duration:    Math.round(duration * 10) / 10,
     location:    document.getElementById('location').value.trim() || '公司厕所',
-    status:      document.getElementById('status').value,
-    note:        document.getElementById('note').value,
+    status:      STATUS_LABEL_TO_VALUE[document.getElementById('status').value.trim()] || document.getElementById('status').value.trim() || '正常',
+    note:        NOTE_LABEL_TO_VALUE[document.getElementById('note').value.trim()] || document.getElementById('note').value.trim() || '无',
     coordinate:  currentCoordinate,
   };
 
@@ -576,31 +595,47 @@ document.getElementById('result-modal').addEventListener('click', function(e) {
 });
 
 /* ── 首次昵称设置弹窗 ────────────────────────────────── */
-async function checkUser() {
+async function checkUser(retry = 0) {
   try {
     const resp = await fetch('/api/user');
-    if (resp.status === 404) {
+    if (!resp.ok) {
+      // 先静默创建（随机昵称），再弹窗让用户自定义
+      // 这样即使弹窗没出现，用户信息也已初始化
+      await fetch('/api/user/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: '' }),
+      }).catch(() => {});
       document.getElementById('nickname-modal').classList.add('show');
     }
   } catch (e) {
-    // 网络异常时不阻断使用
+    if (retry < 2) {
+      setTimeout(() => checkUser(retry + 1), 1000);
+    } else {
+      // 重试仍失败，静默创建兜底
+      fetch('/api/user/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: '' }),
+      }).catch(() => {});
+    }
   }
 }
 
 async function submitNickname(skip = false) {
   const nickname = skip ? '' : document.getElementById('nickname-input').value.trim();
   try {
-    const resp = await fetch('/api/user/setup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nickname }),
-    });
-    if (resp.ok) {
-      document.getElementById('nickname-modal').classList.remove('show');
-    }
-  } catch (e) {
-    document.getElementById('nickname-modal').classList.remove('show');
-  }
+    // 用户已通过 checkUser 静默创建，这里直接更新昵称
+    const endpoint = nickname
+      ? fetch('/api/user/nickname', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nickname }),
+        })
+      : Promise.resolve();
+    await endpoint;
+  } catch (e) { /* 忽略 */ }
+  document.getElementById('nickname-modal').classList.remove('show');
 }
 
 /* ── 页面加载时恢复进行中的计时 ─────────────────────── */
@@ -616,53 +651,133 @@ function restoreTimer() {
   document.getElementById('timer-status').textContent = '计时中… 请勿关闭页面';
 }
 
-/* ── 地点历史下拉 ────────────────────────────────────── */
-let allLocations = [];
+/* ── 预设选项（字符串数组，与地点保持同一套机制） ──── */
+const LOCATION_DEFAULTS = ['公司厕所', '家里', '商场', '餐厅', '咖啡厅', '高铁/飞机'];
+const STATUS_DEFAULTS   = ['🚀 顺畅 — 一泻千里', '🙂 正常 — 按部就班', '😤 艰难 — 任重道远'];
+const NOTE_DEFAULTS     = ['🤫 无（纯粹享受）', '📱 刷手机', '🤔 思考人生',
+                            '🧘 无手机（返璞归真）', '🎤 唱歌/外放', '😲 意外之喜（本想放屁…）'];
 
-async function loadLocationHistory() {
-  try {
-    const resp = await fetch('/api/records/locations');
-    if (!resp.ok) return;
-    const data = await resp.json();
-    allLocations = data.locations;
-  } catch (e) { /* 加载失败不影响使用 */ }
-}
+/* 显示文字 → 存储值（用于提交 payload） */
+const STATUS_LABEL_TO_VALUE = {
+  '🚀 顺畅 — 一泻千里': '顺畅',
+  '🙂 正常 — 按部就班': '正常',
+  '😤 艰难 — 任重道远': '艰难',
+};
+const NOTE_LABEL_TO_VALUE = {
+  '🤫 无（纯粹享受）':    '无',
+  '📱 刷手机':            '刷手机',
+  '🤔 思考人生':          '思考人生',
+  '🧘 无手机（返璞归真）': '无手机',
+  '🎤 唱歌/外放':         '唱歌',
+  '😲 意外之喜（本想放屁…）': '意外之喜',
+};
+/* 存储值 → 显示文字（加载历史时用） */
+const STATUS_VALUE_TO_LABEL = Object.fromEntries(
+  Object.entries(STATUS_LABEL_TO_VALUE).map(([l, v]) => [v, l])
+);
+const NOTE_VALUE_TO_LABEL = Object.fromEntries(
+  Object.entries(NOTE_LABEL_TO_VALUE).map(([l, v]) => [v, l])
+);
 
-function renderDropdown(list) {
-  const dd = document.getElementById('location-dropdown');
-  if (!list.length) { dd.classList.remove('open'); return; }
-  dd.innerHTML = list.map(loc =>
-    `<div class="location-option" onmousedown="pickLocation(this)" ontouchstart="pickLocation(this)">${loc}</div>`
+/* 运行时选项列表 */
+let allLocationOptions = [...LOCATION_DEFAULTS];
+let allStatusOptions   = [...STATUS_DEFAULTS];
+let allNoteOptions     = [...NOTE_DEFAULTS];
+
+/* ── 统一渲染 & 选取（与地点完全一样的字符串路径） ── */
+function _renderStrDropdown(ddId, items) {
+  const dd = document.getElementById(ddId);
+  const fieldId = ddId.replace('-dropdown', '');
+  if (!items.length) { dd.classList.remove('open'); return; }
+  dd.innerHTML = items.map(item =>
+    `<div class="location-option"
+          onmousedown="pickStrOption(this,'${fieldId}')"
+          ontouchstart="pickStrOption(this,'${fieldId}')">${item}</div>`
   ).join('');
   dd.classList.add('open');
 }
 
-function openLocationDropdown() {
-  renderDropdown(allLocations);
+function pickStrOption(el, fieldId) {
+  document.getElementById(fieldId).value = el.textContent;
+  document.getElementById(fieldId + '-dropdown').classList.remove('open');
 }
 
+/* ── 通用：历史在前 + 未用预设补后 ─────────────────── */
+function _mergeStrHistory(history, defaults) {
+  const histSet = new Set(history);
+  return [...history, ...defaults.filter(d => !histSet.has(d))];
+}
+
+/* ── 地点下拉 ────────────────────────────────────────── */
+async function loadLocationHistory() {
+  try {
+    const resp = await fetch('/api/records/locations');
+    if (!resp.ok) return;
+    const { locations } = await resp.json();
+    allLocationOptions = _mergeStrHistory(locations, LOCATION_DEFAULTS);
+  } catch (e) {}
+}
+
+function openLocationDropdown() { _renderStrDropdown('location-dropdown', allLocationOptions); }
 function filterLocations() {
   const q = document.getElementById('location').value.trim().toLowerCase();
-  const filtered = q
-    ? allLocations.filter(l => l.toLowerCase().includes(q))
-    : allLocations;
-  renderDropdown(filtered);
+  _renderStrDropdown('location-dropdown', q
+    ? allLocationOptions.filter(l => l.toLowerCase().includes(q))
+    : allLocationOptions);
 }
 
-function pickLocation(el) {
-  document.getElementById('location').value = el.textContent;
-  document.getElementById('location-dropdown').classList.remove('open');
+/* ── 排便状态下拉 ────────────────────────────────────── */
+async function loadStatusHistory() {
+  try {
+    const resp = await fetch('/api/records/statuses');
+    if (!resp.ok) return;
+    const { statuses } = await resp.json();
+    // DB 存的是原始值（如"顺畅"），转成显示文字再合并
+    const histLabels = statuses.map(v => STATUS_VALUE_TO_LABEL[v] || v);
+    allStatusOptions = _mergeStrHistory(histLabels, STATUS_DEFAULTS);
+  } catch (e) {}
+}
+
+function openStatusDropdown() { _renderStrDropdown('status-dropdown', allStatusOptions); }
+function filterStatus() {
+  const q = document.getElementById('status').value.trim().toLowerCase();
+  _renderStrDropdown('status-dropdown', q
+    ? allStatusOptions.filter(l => l.toLowerCase().includes(q))
+    : allStatusOptions);
+}
+
+/* ── 备注下拉 ──────────────────────────────────────── */
+async function loadNoteHistory() {
+  try {
+    const resp = await fetch('/api/records/notes');
+    if (!resp.ok) return;
+    const { notes } = await resp.json();
+    const histLabels = notes.map(v => NOTE_VALUE_TO_LABEL[v] || v);
+    allNoteOptions = _mergeStrHistory(histLabels, NOTE_DEFAULTS);
+  } catch (e) {}
+}
+
+function openNoteDropdown() { _renderStrDropdown('note-dropdown', allNoteOptions); }
+function filterNote() {
+  const q = document.getElementById('note').value.trim().toLowerCase();
+  _renderStrDropdown('note-dropdown', q
+    ? allNoteOptions.filter(l => l.toLowerCase().includes(q))
+    : allNoteOptions);
 }
 
 document.addEventListener('click', function(e) {
   if (!e.target.closest('.location-wrap')) {
-    document.getElementById('location-dropdown').classList.remove('open');
+    ['location-dropdown', 'status-dropdown', 'note-dropdown'].forEach(id => {
+      document.getElementById(id).classList.remove('open');
+    });
   }
 });
 
 restoreTimer();
 checkUser();
 loadLocationHistory();
+loadStatusHistory();
+loadNoteHistory();
 </script>
 </body>
 </html>
