@@ -6,10 +6,10 @@ poopapp.api.records - 排便记录相关路由
 
 from fastapi import APIRouter, HTTPException
 
-from poopapp.models.schemas import RecordCreate, RecordResponse, AchievementInfo
+from poopapp.models.schemas import RecordCreate, RecordUpdate, RecordResponse, AchievementInfo
 from poopapp.core import database as db
 from poopapp.core import achievements as ach_module
-from poopapp.utils.helpers import calc_is_paid, format_duration
+from poopapp.utils.helpers import calc_is_paid, format_duration, parse_work_hours
 
 router = APIRouter(prefix="/api/records", tags=["记录"])
 
@@ -38,10 +38,11 @@ async def save_record_api(record: RecordCreate) -> RecordResponse:
     4. 前端根据返回的 `newly_unlocked` 展示成就弹窗
     """
     # ── 1. 判断是否带薪 ──────────────────────────────────────
-    is_paid = calc_is_paid(record.start_time)
+    user = db.get_user()
+    ws, we = parse_work_hours(user)
+    is_paid = calc_is_paid(record.start_time, ws, we)
 
     # ── 3. 保存到数据库 ──────────────────────────────────────
-    user = db.get_user()
     record_id = db.save_record(
         start_time=record.start_time,
         end_time=record.end_time,
@@ -192,3 +193,40 @@ async def delete_record_api(record_id: int) -> dict:
 
     db.delete_record(record_id)
     return {"success": True, "message": "删除成功"}
+
+
+@router.put(
+    "/{record_id}",
+    summary="更新指定排便记录",
+    description="根据记录 ID 更新单条排便记录的字段。仅更新传入的非空字段，start_time 变更时自动重算 is_paid，时间变更时自动重算 duration。",
+)
+async def update_record_api(record_id: int, update: RecordUpdate) -> dict:
+    record = db.get_record_by_id(record_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="记录不存在")
+
+    data = {k: v for k, v in update.dict(exclude_unset=True).items() if v is not None}
+    if not data:
+        return {"success": True, "message": "无变更"}
+
+    # 如果改了开始时间且未手动指定 is_paid，则自动重算
+    if "start_time" in data and "is_paid" not in data:
+        user = db.get_user()
+        ws, we = parse_work_hours(user)
+        data["is_paid"] = calc_is_paid(data["start_time"], ws, we)
+
+    # 如果改了时间，重算 duration
+    if "start_time" in data or "end_time" in data:
+        from datetime import datetime
+        st_str = data.get("start_time", record["start_time"])
+        et_str = data.get("end_time", record["end_time"])
+        st = datetime.strptime(st_str, "%Y-%m-%d %H:%M:%S")
+        et = datetime.strptime(et_str, "%Y-%m-%d %H:%M:%S")
+        data["duration"] = round((et - st).total_seconds(), 1)
+
+    ok = db.update_record(record_id, **data)
+    if not ok:
+        raise HTTPException(status_code=500, detail="更新失败")
+
+    updated = db.get_record_by_id(record_id)
+    return {"success": True, "message": "更新成功", "record": updated}

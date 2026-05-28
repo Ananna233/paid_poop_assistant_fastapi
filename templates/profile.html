@@ -244,6 +244,42 @@
     </div>
     <div class="toast" id="toast"></div>
 
+    <!-- 工作时段 -->
+    <div class="info-row">
+      <div class="info-label">工作时段</div>
+      <div class="nickname-row" id="work-display">
+        <span class="nickname-text" id="work-text">
+          {{ user.work_start or '09:00' }} – {{ user.work_end or '18:00' }}
+        </span>
+        <button class="btn-edit-icon" onclick="startEditWork()" title="修改工作时段">🖊</button>
+      </div>
+      <div class="nickname-edit-wrap" id="work-edit">
+        <input class="nickname-edit-input" id="work-start-input" type="time" value="{{ user.work_start or '09:00' }}" style="flex:1;min-width:0" />
+        <span style="color:var(--muted);font-size:13px;flex-shrink:0">–</span>
+        <input class="nickname-edit-input" id="work-end-input" type="time" value="{{ user.work_end or '18:00' }}" style="flex:1;min-width:0" />
+        <button class="btn-confirm" onclick="saveWorkHours()" title="确认">✅</button>
+        <button class="btn-cancel"  onclick="cancelEditWork()" title="取消">✖</button>
+      </div>
+    </div>
+    <div class="toast" id="work-toast"></div>
+
+    <!-- 月薪 -->
+    <div class="info-row">
+      <div class="info-label">月薪</div>
+      <div class="nickname-row" id="salary-display">
+        <span class="nickname-text" id="salary-text">****</span>
+        <button class="btn-edit-icon" id="salary-eye" onclick="toggleSalaryEye()" title="显示/隐藏">👁</button>
+        <button class="btn-edit-icon" onclick="startEditSalary()" title="修改月薪">🖊</button>
+      </div>
+      <div class="nickname-edit-wrap" id="salary-edit">
+        <input class="nickname-edit-input" id="salary-input" type="number" min="0" max="999999" step="100" style="flex:1" />
+        <span style="color:var(--muted);font-size:13px;flex-shrink:0">元/月</span>
+        <button class="btn-confirm" onclick="saveSalary()" title="确认">✅</button>
+        <button class="btn-cancel"  onclick="cancelEditSalary()" title="取消">✖</button>
+      </div>
+    </div>
+    <div class="toast" id="salary-toast"></div>
+
     <div class="info-row">
       <div class="info-label">用户 ID</div>
       <div class="info-value uid">…{{ user.user_id[-6:] }}</div>
@@ -349,6 +385,120 @@ document.getElementById('nickname-input')?.addEventListener('keydown', e => {
   if (e.key === 'Enter') saveNickname();
   if (e.key === 'Escape') cancelEdit();
 });
+
+/* ── 工作时段编辑 ─────────────────────────────────────── */
+function startEditWork() {
+  document.getElementById('work-display').style.display = 'none';
+  document.getElementById('work-edit').classList.add('show');
+}
+
+function cancelEditWork() {
+  document.getElementById('work-edit').classList.remove('show');
+  document.getElementById('work-display').style.display = '';
+}
+
+async function saveWorkHours() {
+  const ws = document.getElementById('work-start-input').value;
+  const we = document.getElementById('work-end-input').value;
+  const toast = document.getElementById('work-toast');
+  if (!ws || !we) {
+    toast.textContent = '请填写完整的工作时段';
+    toast.className = 'toast error';
+    setTimeout(() => { toast.className = 'toast'; }, 2500);
+    return;
+  }
+  if (ws >= we) {
+    toast.textContent = '开始时间必须早于结束时间';
+    toast.className = 'toast error';
+    setTimeout(() => { toast.className = 'toast'; }, 2500);
+    return;
+  }
+  try {
+    const resp = await fetch('/api/user/work-hours', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ work_start: ws, work_end: we }),
+    });
+    if (resp.ok) {
+      document.getElementById('work-text').textContent = ws + ' – ' + we;
+      cancelEditWork();
+      toast.textContent = '✅ 工作时段已更新';
+      toast.className = 'toast success';
+    } else {
+      const err = await resp.json();
+      toast.textContent = '❌ ' + (err.detail || '保存失败');
+      toast.className = 'toast error';
+    }
+  } catch (e) {
+    toast.textContent = '❌ 网络错误，请重试';
+    toast.className = 'toast error';
+  }
+  setTimeout(() => { toast.className = 'toast'; }, 2500);
+}
+
+/* ── 月薪编辑 ────────────────────────────────────────── */
+var salaryVisible = false;
+var currentSalary = {{ user.salary or 2500 }};
+
+function toggleSalaryEye() {
+  salaryVisible = !salaryVisible;
+  var eye = document.getElementById('salary-eye');
+  var txt = document.getElementById('salary-text');
+  if (salaryVisible) {
+    txt.textContent = currentSalary.toLocaleString() + ' 元';
+    eye.textContent = '🙈';
+  } else {
+    txt.textContent = '****';
+    eye.textContent = '👁';
+  }
+}
+
+function startEditSalary() {
+  document.getElementById('salary-input').value = currentSalary;
+  document.getElementById('salary-display').style.display = 'none';
+  document.getElementById('salary-edit').classList.add('show');
+  if (!salaryVisible) toggleSalaryEye();
+}
+
+function cancelEditSalary() {
+  document.getElementById('salary-edit').classList.remove('show');
+  document.getElementById('salary-display').style.display = '';
+}
+
+async function saveSalary() {
+  var val = parseInt(document.getElementById('salary-input').value);
+  var toast = document.getElementById('salary-toast');
+  if (!val || val < 0) {
+    toast.textContent = '请输入有效的月薪金额';
+    toast.className = 'toast error';
+    setTimeout(function() { toast.className = 'toast'; }, 2500);
+    return;
+  }
+  try {
+    var resp = await fetch('/api/user/salary', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ salary: val }),
+    });
+    if (resp.ok) {
+      currentSalary = val;
+      document.getElementById('salary-text').textContent = val.toLocaleString() + ' 元';
+      salaryVisible = true;
+      document.getElementById('salary-eye').textContent = '🙈';
+      cancelEditSalary();
+      toast.textContent = '✅ 月薪已更新';
+      toast.className = 'toast success';
+    } else {
+      var err = await resp.json();
+      toast.textContent = '❌ ' + (err.detail || '保存失败');
+      toast.className = 'toast error';
+    }
+  } catch (e) {
+    toast.textContent = '❌ 网络错误，请重试';
+    toast.className = 'toast error';
+  }
+  setTimeout(function() { toast.className = 'toast'; }, 2500);
+}
 </script>
 </body>
 </html>

@@ -831,7 +831,7 @@ function rrect(ctx, x, y, w, h, r) {
   const canvas = document.getElementById('canvasHeatmap');
   if (!canvas) return;
 
-  const cells     = D.heatmap.cells;     // [{date, count}, ...] 升序
+  const cells     = D.heatmap.cells.slice().reverse(); // 时间倒序
   const maxCount  = D.heatmap.max_count;
 
   /* ── 布局常量 ─────────────────────────────────────── */
@@ -977,7 +977,7 @@ function rrect(ctx, x, y, w, h, r) {
   for (let i = 0; i < totalDays; i++) {
     const d = new Date(startObj);
     d.setDate(d.getDate() + i);
-    dateToCol[d.toISOString().slice(0, 10)] = i;
+    dateToCol[d.toISOString().slice(0, 10)] = totalDays - 1 - i;  // 日期倒序：最新在左
   }
 
   /* ── 分钟值 → Y 坐标 ─────────────────────────────── */
@@ -1069,12 +1069,12 @@ function rrect(ctx, x, y, w, h, r) {
     let lastLblX  = -999;
     for (let i = 0; i < totalDays; i++) {
       const d = new Date(startObj);
-      d.setDate(d.getDate() + i);
+      d.setDate(d.getDate() + (totalDays - 1 - i));  // 日期倒序：最新在左
       const day   = d.getDate();
       const month = d.getMonth() + 1;
       const x     = Y_AXIS_W + i * cellW + cellW / 2;
 
-      // 月初、首日、或足够稀疏时绘制标签
+      // 月初、末日、或足够稀疏时绘制标签
       const showLabel = (day === 1) || (i === 0) ||
                         (cellW >= 12 && day % 7 === 1) ||
                         (cellW >= 24);
@@ -1130,7 +1130,7 @@ function rrect(ctx, x, y, w, h, r) {
     if (colIdx < 0 || colIdx >= totalDays) { tooltip.style.display = 'none'; return; }
 
     const hoverD = new Date(startObj);
-    hoverD.setDate(hoverD.getDate() + colIdx);
+    hoverD.setDate(hoverD.getDate() + (totalDays - 1 - colIdx));  // 日期倒序
     const hoverDate = hoverD.toISOString().slice(0, 10);
 
     const hit = sessions.find(s =>

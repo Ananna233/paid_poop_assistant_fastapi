@@ -1,9 +1,0 @@
-{"level":"info","message":"Cache directory created","path":"e:\\dongyy_project\\paid_poop_assistant_fastapi\\cache","service":"mcp-puppeteer","timestamp":"2026-04-13 16:51:42.908"}
-{"filePath":"e:\\dongyy_project\\paid_poop_assistant_fastapi\\cache\\instance-33760-1776070302907-2026-04-13T08-51-42-912Z.yaml","level":"info","message":"Cache initialized","service":"mcp-puppeteer","timestamp":"2026-04-13 16:51:42.916"}
-{"directory":"e:\\dongyy_project\\paid_poop_assistant_fastapi\\cache","enabled":true,"instanceId":"instance-33760-1776070302907","level":"info","message":"CacheManager created","service":"mcp-puppeteer","timestamp":"2026-04-13 16:51:42.917"}
-{"cacheDirectory":"e:\\dongyy_project\\paid_poop_assistant_fastapi\\cache","cacheEnabled":true,"level":"info","message":"Starting MCP server","service":"mcp-puppeteer","timestamp":"2026-04-13 16:51:42.917"}
-{"level":"info","message":"MCP server started successfully","service":"mcp-puppeteer","timestamp":"2026-04-13 16:51:42.921"}
-{"filePath":"e:\\dongyy_project\\paid_poop_assistant_fastapi\\cache\\instance-7448-1776073439517-2026-04-13T09-43-59-517Z.yaml","level":"info","message":"Cache initialized","service":"mcp-puppeteer","timestamp":"2026-04-13 17:43:59.532"}
-{"directory":"e:\\dongyy_project\\paid_poop_assistant_fastapi\\cache","enabled":true,"instanceId":"instance-7448-1776073439517","level":"info","message":"CacheManager created","service":"mcp-puppeteer","timestamp":"2026-04-13 17:43:59.548"}
-{"cacheDirectory":"e:\\dongyy_project\\paid_poop_assistant_fastapi\\cache","cacheEnabled":true,"level":"info","message":"Starting MCP server","service":"mcp-puppeteer","timestamp":"2026-04-13 17:43:59.549"}
-{"level":"info","message":"MCP server started successfully","service":"mcp-puppeteer","timestamp":"2026-04-13 17:43:59.552"}

@@ -9,3 +9,29 @@ wheels/
 # Virtual environments
 .venv
 .claude
+
+# Database (personal data)
+poop.db
+
+# Android signing
+poop_release.keystore
+*.keystore
+signing.env
+buildozer.spec
+
+# Build cache & logs
+cache/
+logs/
+.buildozer/
+
+# Build outputs
+bin/
+*.apk
+*.aab
+*.idsig
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

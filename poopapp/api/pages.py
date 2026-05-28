@@ -49,9 +49,10 @@ APP_VERSION = _read_version()
 )
 async def index(request: Request) -> HTMLResponse:
     today_count = db.get_today_count()
+    user = db.get_user()
     return templates.TemplateResponse(
         "index.html",
-        {"request": request, "today_count": today_count},
+        {"request": request, "today_count": today_count, "user": user},
     )
 
 

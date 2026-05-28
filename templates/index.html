@@ -226,6 +226,29 @@
     }
     .paid-yes   { background: #E8F5E9; color: var(--green); }
     .paid-no    { background: #FFEBEE; color: var(--red);   }
+    .earn-box {
+      background: linear-gradient(135deg, #FFF9C4, #FFF176);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin: 8px 0 14px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--brown);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .earn-box.hide-mode {
+      background: transparent;
+      color: transparent;
+      padding: 8px 16px;
+      min-height: 28px;
+    }
+    .earn-box .earn-amt { font-size: 22px; }
     .ach-list   { margin: 10px 0 18px; }
     .ach-item {
       background: var(--gold-light);
@@ -416,6 +439,9 @@
     <div class="modal-icon">🎉</div>
     <div class="modal-title">记录已保存！</div>
     <div class="modal-paid" id="paid-badge"></div>
+    <div class="earn-box" id="earn-box" style="display:none" onclick="toggleEarn()">
+      💰 赚了 <span class="earn-amt" id="earn-amount"></span> 元，老板亏麻了
+    </div>
     <div class="ach-list" id="ach-list"></div>
     <button class="btn-close" onclick="closeModal()">好的！</button>
   </div>
@@ -447,6 +473,12 @@
 let startTime = null;
 let timerInterval = null;
 let currentCoordinate = '未知地址';  // 定位坐标缓存
+
+// 用户工资数据（服务端注入）
+var userSalary = {{ user.salary or 2500 }};
+var _ws = '{{ user.work_start or "09:00" }}'.split(':');
+var _we = '{{ user.work_end or "18:00" }}'.split(':');
+var userWorkHours = (parseInt(_we[0])*60 + parseInt(_we[1]) - parseInt(_ws[0])*60 - parseInt(_ws[1])) / 60 || 9;
 
 /* ── 日期格式化为 "YYYY-MM-DD HH:MM:SS" ─────────────── */
 function fmtDate(d) {
@@ -529,7 +561,7 @@ async function stopPoop() {
     }
 
     const data = await resp.json();
-    showResultModal(data);
+    showResultModal(data, duration);
   } catch (e) {
     alert('网络错误，请检查连接后重试');
     resetUI();
@@ -559,12 +591,23 @@ function resetUI() {
 }
 
 /* ── 展示结果弹窗 ────────────────────────────────────── */
-function showResultModal(data) {
+function showResultModal(data, duration) {
   document.getElementById('today-count').textContent = data.today_count;
 
   const paidBadge = document.getElementById('paid-badge');
   paidBadge.textContent = data.is_paid ? '✅ 带薪！老板的钱' : '❌ 非带薪（下班/休息时间）';
   paidBadge.className = 'modal-paid ' + (data.is_paid ? 'paid-yes' : 'paid-no');
+
+  // 带薪时计算赚了多少钱
+  var earnBox = document.getElementById('earn-box');
+  if (data.is_paid) {
+    var poopHours = duration / 3600;
+    var earned = userSalary / 22 / userWorkHours * poopHours;
+    document.getElementById('earn-amount').textContent = earned.toFixed(2);
+    earnBox.style.display = 'flex';
+  } else {
+    earnBox.style.display = 'none';
+  }
 
   const achList = document.getElementById('ach-list');
   achList.innerHTML = '';
@@ -588,6 +631,10 @@ function showResultModal(data) {
 /* ── 关闭结果弹窗 ────────────────────────────────────── */
 function closeModal() {
   document.getElementById('result-modal').classList.remove('show');
+}
+
+function toggleEarn() {
+  document.getElementById('earn-box').classList.toggle('hide-mode');
 }
 
 document.getElementById('result-modal').addEventListener('click', function(e) {

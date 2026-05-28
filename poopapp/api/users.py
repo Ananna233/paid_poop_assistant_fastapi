@@ -4,7 +4,7 @@ poopapp.api.users - 用户管理 API 路由
 
 from fastapi import APIRouter, HTTPException
 
-from poopapp.models.schemas import UserSetup, NicknameUpdate, UserResponse
+from poopapp.models.schemas import UserSetup, NicknameUpdate, WorkHoursUpdate, SalaryUpdate, UserResponse
 from poopapp.core import database as db
 
 router = APIRouter(prefix="/api/user", tags=["用户"])
@@ -51,3 +51,43 @@ async def update_nickname_api(body: NicknameUpdate) -> UserResponse:
     db.update_nickname(user["user_id"], body.nickname)
     updated = db.get_user()
     return UserResponse(**updated)
+
+
+@router.put(
+    "/work-hours",
+    summary="修改工作时段",
+    description="更新用户的工作时段（HH:MM 格式），用于判断排便是否带薪。默认 09:00–18:00。",
+)
+async def update_work_hours_api(body: WorkHoursUpdate) -> dict:
+    user = db.get_user()
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在，请先完成首次设置")
+
+    # 简单校验格式
+    import re
+    time_re = re.compile(r"^\d{2}:\d{2}$")
+    if not time_re.match(body.work_start) or not time_re.match(body.work_end):
+        raise HTTPException(status_code=422, detail="时间格式错误，请使用 HH:MM 格式（如 09:00）")
+
+    ws_h = int(body.work_start.split(":")[0])
+    we_h = int(body.work_end.split(":")[0])
+    if not (0 <= ws_h <= 23 and 0 <= we_h <= 23):
+        raise HTTPException(status_code=422, detail="小时必须在 0–23 之间")
+    if ws_h >= we_h:
+        raise HTTPException(status_code=422, detail="开始时间必须早于结束时间")
+
+    db.update_work_hours(user["user_id"], body.work_start, body.work_end)
+    return {"success": True, "work_start": body.work_start, "work_end": body.work_end}
+
+
+@router.put(
+    "/salary",
+    summary="修改月薪",
+    description="更新用户的月薪（整数元），默认 2500。用于计算带薪排便赚了多少钱。",
+)
+async def update_salary_api(body: SalaryUpdate) -> dict:
+    user = db.get_user()
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在，请先完成首次设置")
+    db.update_salary(user["user_id"], body.salary)
+    return {"success": True, "salary": body.salary}

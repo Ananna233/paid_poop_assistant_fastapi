@@ -135,20 +135,21 @@
       font-weight: 600;
     }
 
-    /* 删除按钮 */
-    .btn-delete {
+    /* 删除/编辑按钮 */
+    .btn-delete, .btn-edit {
       position: absolute;
-      top: 12px;
-      right: 12px;
       background: none;
       border: none;
-      font-size: 16px;
+      font-size: 20px;
       cursor: pointer;
       color: var(--muted);
       opacity: .4;
       transition: opacity .2s;
     }
+    .btn-delete { bottom: 10px; right: 10px; }
+    .btn-edit   { bottom: 10px; right: 48px; }
     .btn-delete:hover { opacity: 1; color: var(--red); }
+    .btn-edit:hover   { opacity: 1; color: var(--blue); }
 
     /* ── 返回按钮 ─────────────────────────────────────── */
     .back-btn {
@@ -192,6 +193,115 @@
     }
     .btn-cancel { background: var(--border); color: var(--text); }
     .btn-confirm { background: var(--red); color: #fff; }
+
+    /* ── 编辑弹窗表单 ───────────────────────────────── */
+    .edit-modal-box {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 360px;
+      width: 92%;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+    .edit-modal-box h3 { font-size: 16px; margin-bottom: 14px; text-align: center; }
+    .edit-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .edit-row label {
+      width: 52px;
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+      text-align: right;
+    }
+    .edit-row input, .edit-row select {
+      flex: 1;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      color: var(--text);
+      background: #fff;
+    }
+    .edit-row input[type="date"],
+    .edit-row input[type="time"] {
+      flex: 1;
+      font-size: 13px;
+      min-width: 0;
+    }
+    /* 日期时间 select 选择器 */
+    .dt-picker {
+      display: flex;
+      align-items: center;
+      gap: 1px;
+      flex: 1;
+    }
+    .dt-picker select {
+      padding: 8px 1px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text);
+      background: #fff;
+      text-align: center;
+      text-align-last: center;
+    }
+    .dt-picker .sep {
+      font-size: 11px;
+      color: var(--muted);
+      flex-shrink: 0;
+      padding: 0 1px;
+    }
+    .edit-row .edit-location-wrap { position: relative; flex: 1; }
+    .edit-row .edit-location-wrap input { width: 100%; }
+    .edit-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0; right: 0;
+      background: #fff;
+      border: 1.5px solid var(--brown);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      max-height: 160px;
+      overflow-y: auto;
+      z-index: 10;
+    }
+    .edit-dropdown.open { display: block; }
+    .edit-dropdown .opt {
+      padding: 10px 14px;
+      font-size: 14px;
+      color: var(--text);
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .edit-dropdown .opt:last-child { border-bottom: none; }
+    .edit-dropdown .opt:active { background: var(--gold-light); }
+    .edit-row input[type="checkbox"] {
+      flex: none;
+      width: 18px; height: 18px;
+      accent-color: var(--green);
+    }
+    .edit-row .checkbox-label {
+      width: auto;
+      font-size: 13px;
+    }
+    .btn-save {
+      width: 100%;
+      padding: 10px;
+      background: var(--green);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -230,7 +340,8 @@
     {% for r in records %}
     <div class="record-card {{ 'paid' if r.is_paid else 'not-paid' }}" id="card-{{ r.id }}">
 
-      <!-- 删除按钮 -->
+      <!-- 编辑/删除按钮 -->
+      <button class="btn-edit" onclick="openEdit({{ r.id }})" title="编辑此记录">✏️</button>
       <button class="btn-delete" onclick="confirmDelete({{ r.id }})" title="删除此记录">🗑</button>
 
       <!-- 顶部：时间范围 + 带薪标识 -->
@@ -281,13 +392,253 @@
     <h3>确认删除？</h3>
     <p>删除后不可恢复，已解锁的成就不会受到影响。</p>
     <div class="modal-btns">
-      <button class="btn-cancel"  onclick="closeModal()">取消</button>
+      <button class="btn-cancel"  onclick="closeDelModal()">取消</button>
       <button class="btn-confirm" onclick="doDelete()">删除</button>
     </div>
   </div>
 </div>
 
+<!-- ── 编辑弹窗 ─────────────────────────────────────── -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="edit-modal-box">
+    <h3>✏️ 编辑记录</h3>
+    <div class="edit-row">
+      <label>开始</label>
+      <div class="dt-picker">
+        <select id="es-date"></select>
+        <select id="es-hh"></select><span class="sep">时</span>
+        <select id="es-mm"></select><span class="sep">分</span>
+      </div>
+    </div>
+    <div class="edit-row">
+      <label>结束</label>
+      <div class="dt-picker">
+        <select id="ee-date"></select>
+        <select id="ee-hh"></select><span class="sep">时</span>
+        <select id="ee-mm"></select><span class="sep">分</span>
+      </div>
+    </div>
+    <div class="edit-row">
+      <label>地点</label>
+      <div class="edit-location-wrap">
+        <input type="text" id="edit-location" maxlength="50"
+               onfocus="openEditLocDropdown()" oninput="filterEditLoc()"
+               autocomplete="off" />
+        <div class="edit-dropdown" id="edit-loc-dropdown"></div>
+      </div>
+    </div>
+    <div class="edit-row">
+      <label>状态</label>
+      <select id="edit-status">
+        <option value="顺畅">顺畅</option>
+        <option value="正常">正常</option>
+        <option value="艰难">艰难</option>
+      </select>
+    </div>
+    <div class="edit-row">
+      <label>备注</label>
+      <div class="edit-location-wrap">
+        <input type="text" id="edit-note" maxlength="50"
+               onfocus="openEditNoteDropdown()" oninput="filterEditNote()"
+               autocomplete="off" />
+        <div class="edit-dropdown" id="edit-note-dropdown"></div>
+      </div>
+    </div>
+    <div class="edit-row">
+      <input type="checkbox" id="edit-is-paid" />
+      <label class="checkbox-label" for="edit-is-paid">手动设为带薪</label>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeEditModal()">取消</button>
+      <button class="btn-save" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 服务端注入的记录数据，供编辑弹窗使用 -->
+<script id="recordMapData" type="application/json">{{ records | tojson | safe }}</script>
+
 <script>
+/* ── 工具：时间格式转换 ───────────────────────────────── */
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+// 生成日期选项（400天前 ~ 30天后）
+function _fillDateSelect(selId) {
+  var sel = document.getElementById(selId);
+  var d = new Date();
+  d.setDate(d.getDate() - 400);
+  for (var i = 0; i <= 430; i++) {
+    var y = d.getFullYear();
+    var m = pad(d.getMonth() + 1);
+    var day = pad(d.getDate());
+    var v = y + '-' + m + '-' + day;
+    sel.appendChild(new Option(v, v));
+    d.setDate(d.getDate() + 1);
+  }
+}
+
+// 生成时/分选项
+function _fillHhMm(hhId, mmId) {
+  var hSel = document.getElementById(hhId);
+  for (var h = 0; h <= 23; h++) hSel.appendChild(new Option(pad(h), h));
+  var mSel = document.getElementById(mmId);
+  for (var m = 0; m <= 59; m++) mSel.appendChild(new Option(pad(m), m));
+}
+
+// DB 格式 → 选择器
+function _setDt(dateId, hhId, mmId, dbStr) {
+  document.getElementById(dateId).value = dbStr.slice(0, 10);
+  document.getElementById(hhId).value   = parseInt(dbStr.slice(11, 13));
+  document.getElementById(mmId).value   = parseInt(dbStr.slice(14, 16));
+}
+
+// 选择器 → DB 格式
+function _getDt(dateId, hhId, mmId) {
+  var d = document.getElementById(dateId).value;
+  var h = pad(document.getElementById(hhId).value);
+  var m = pad(document.getElementById(mmId).value);
+  return d + ' ' + h + ':' + m + ':00';
+}
+
+// 页面加载时生成选项
+_fillDateSelect('es-date'); _fillHhMm('es-hh', 'es-mm');
+_fillDateSelect('ee-date'); _fillHhMm('ee-hh', 'ee-mm');
+
+/* ── 记录数据索引 ─────────────────────────────────────── */
+const recordMap = {};
+JSON.parse(document.getElementById('recordMapData').textContent).forEach(function(r) {
+  recordMap[r.id] = r;
+});
+
+let editingId = null;
+
+/* ── 编辑记录逻辑 ─────────────────────────────────────── */
+function openEdit(id) {
+  const r = recordMap[id];
+  if (!r) return;
+  editingId = id;
+  _setDt('es-date', 'es-hh', 'es-mm', r.start_time);
+  _setDt('ee-date', 'ee-hh', 'ee-mm', r.end_time);
+  document.getElementById('edit-location').value = r.location || '';
+  document.getElementById('edit-status').value   = r.status || '正常';
+  document.getElementById('edit-note').value     = r.note === '无' ? '' : (r.note || '');
+  document.getElementById('edit-is-paid').checked = r.is_paid === 1;
+  closeAllEditDropdowns();
+  document.getElementById('edit-modal').classList.add('show');
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').classList.remove('show');
+  editingId = null;
+  closeAllEditDropdowns();
+}
+
+async function saveEdit() {
+  if (!editingId) return;
+  const body = {
+    start_time: _getDt('es-date', 'es-hh', 'es-mm'),
+    end_time:   _getDt('ee-date', 'ee-hh', 'ee-mm'),
+    location:   document.getElementById('edit-location').value.trim(),
+    status:     document.getElementById('edit-status').value,
+    note:       document.getElementById('edit-note').value.trim() || '无',
+  };
+  const isPaidCheck = document.getElementById('edit-is-paid');
+  if (isPaidCheck.checked !== (recordMap[editingId].is_paid === 1)) {
+    body.is_paid = isPaidCheck.checked ? 1 : 0;
+  }
+
+  try {
+    const resp = await fetch('/api/records/' + editingId, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (resp.ok) {
+      closeEditModal();
+      location.reload();
+    } else {
+      const err = await resp.json();
+      alert('保存失败：' + (err.detail || '请重试'));
+    }
+  } catch (e) {
+    alert('网络错误');
+  }
+}
+
+/* ── 地点/备注 历史下拉 ──────────────────────────────── */
+let editLocOptions = [];
+let editNoteOptions = [];
+
+function _renderEditDropdown(ddId, options) {
+  const dd = document.getElementById(ddId);
+  if (options.length === 0) { dd.classList.remove('open'); return; }
+  dd.innerHTML = options.map(function(o) {
+    return '<div class="opt" onmousedown="event.preventDefault()" onclick="selectEditOption(\'' +
+           ddId + '\', \'' + o.replace(/'/g, "\\'") + '\')">' + o + '</div>';
+  }).join('');
+  dd.classList.add('open');
+}
+
+function selectEditOption(ddId, val) {
+  if (ddId === 'edit-loc-dropdown') {
+    document.getElementById('edit-location').value = val;
+  } else {
+    document.getElementById('edit-note').value = val;
+  }
+  document.getElementById(ddId).classList.remove('open');
+}
+
+function closeAllEditDropdowns() {
+  ['edit-loc-dropdown', 'edit-note-dropdown'].forEach(function(id) {
+    document.getElementById(id).classList.remove('open');
+  });
+}
+
+// 地点
+async function loadEditLocHistory() {
+  try {
+    const resp = await fetch('/api/records/locations');
+    if (!resp.ok) return;
+    const data = await resp.json();
+    editLocOptions = data.locations || [];
+  } catch (e) {}
+}
+function openEditLocDropdown() { _renderEditDropdown('edit-loc-dropdown', editLocOptions); }
+function filterEditLoc() {
+  var q = document.getElementById('edit-location').value.trim().toLowerCase();
+  _renderEditDropdown('edit-loc-dropdown', q
+    ? editLocOptions.filter(function(l) { return l.toLowerCase().indexOf(q) !== -1; })
+    : editLocOptions);
+}
+
+// 备注
+async function loadEditNoteHistory() {
+  try {
+    const resp = await fetch('/api/records/notes');
+    if (!resp.ok) return;
+    const data = await resp.json();
+    editNoteOptions = data.notes || [];
+  } catch (e) {}
+}
+function openEditNoteDropdown() { _renderEditDropdown('edit-note-dropdown', editNoteOptions); }
+function filterEditNote() {
+  var q = document.getElementById('edit-note').value.trim().toLowerCase();
+  _renderEditDropdown('edit-note-dropdown', q
+    ? editNoteOptions.filter(function(n) { return n.toLowerCase().indexOf(q) !== -1; })
+    : editNoteOptions);
+}
+
+// 点击其他区域关闭
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.edit-location-wrap')) {
+    closeAllEditDropdowns();
+  }
+});
+
+// 页面加载时预取地点和备注历史
+loadEditLocHistory();
+loadEditNoteHistory();
+
 /* ── 删除记录逻辑 ─────────────────────────────────────── */
 let pendingDeleteId = null;
 
@@ -296,19 +647,20 @@ function confirmDelete(id) {
   document.getElementById('del-modal').classList.add('show');
 }
 
-function closeModal() {
+function closeDelModal() {
   document.getElementById('del-modal').classList.remove('show');
   pendingDeleteId = null;
 }
 
 async function doDelete() {
   if (!pendingDeleteId) return;
-  closeModal();
+  const id = pendingDeleteId;
+  closeDelModal();
   try {
-    const resp = await fetch('/api/records/' + pendingDeleteId, { method: 'DELETE' });
+    const resp = await fetch('/api/records/' + id, { method: 'DELETE' });
     if (resp.ok) {
       // 动画移除卡片
-      const card = document.getElementById('card-' + pendingDeleteId);
+      const card = document.getElementById('card-' + id);
       if (card) {
         card.style.transition = 'opacity .3s, max-height .3s';
         card.style.opacity = '0';
@@ -326,7 +678,10 @@ async function doDelete() {
 
 // 点遮罩关闭
 document.getElementById('del-modal').addEventListener('click', function(e) {
-  if (e.target === this) closeModal();
+  if (e.target === this) closeDelModal();
+});
+document.getElementById('edit-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeEditModal();
 });
 </script>
 </body>

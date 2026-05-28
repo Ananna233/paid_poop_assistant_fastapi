@@ -5,23 +5,50 @@ poopapp.utils.helpers - 工具函数
 """
 
 from datetime import datetime
+from typing import Optional
 
 
-def calc_is_paid(start_time_str: str) -> int:
+def parse_work_hours(user: Optional[dict]) -> tuple[int, int]:
     """
-    根据排便开始时间判断是否带薪。
+    从用户配置中提取工作时段，转为当天分钟数（0-1439）。
+    用户未设置时默认 09:00–18:00 → (540, 1080)。
 
-    判定规则：开始时间在 09:00（含）~ 18:00（不含）之间视为带薪。
-    可在此函数内扩展规则（如限定工作日、自定义时间段等）。
+    Args:
+        user: 用户配置字典（含 work_start / work_end，格式 HH:MM）
+
+    Returns:
+        (work_start_minutes, work_end_minutes)，如 (540, 1080)
+    """
+    if not user:
+        return 540, 1080
+    try:
+        ws_str = user.get("work_start") or "09:00"
+        we_str = user.get("work_end") or "18:00"
+        ws_h, ws_m = ws_str.split(":")
+        we_h, we_m = we_str.split(":")
+        return (int(ws_h) * 60 + int(ws_m), int(we_h) * 60 + int(we_m))
+    except (ValueError, IndexError, AttributeError):
+        return 540, 1080
+
+
+def calc_is_paid(start_time_str: str, work_start: int = 540, work_end: int = 1080) -> int:
+    """
+    根据排便开始时间判断是否带薪（分钟级精度）。
+
+    判定规则：开始时间在 work_start（含）~ work_end（不含）之间视为带薪。
+    默认 09:00–18:00（540–1080 分钟），用户可在个人中心自定义。
 
     Args:
         start_time_str: 格式为 "YYYY-MM-DD HH:MM:SS" 的时间字符串
+        work_start:     工作开始分钟数（0-1439），默认 540（09:00）
+        work_end:       工作结束分钟数（0-1439），默认 1080（18:00）
 
     Returns:
         1=带薪，0=非带薪
     """
     dt = datetime.strptime(start_time_str, "%Y-%m-%d %H:%M:%S")
-    return 1 if 9 <= dt.hour < 18 else 0
+    current = dt.hour * 60 + dt.minute
+    return 1 if work_start <= current < work_end else 0
 
 
 def format_duration(seconds: float) -> str:

@@ -98,6 +98,10 @@ uv run python main.py
 wsl --install
 # 重启后默认安装 Ubuntu，设置用户名和密码
 ```
+#### 3.1.1 无法正常下载wsl2或Ubuntu,通过官网或其他渠道下载
+
+`https://wslstorestorage.blob.core.windows.net/wslblob/wsl_update_x64.msi`
+`https://wslstorestorage.blob.core.windows.net/wslblob/Ubuntu2204-221101.AppxBundle`
 
 ### 3.2 安装系统依赖
 
@@ -139,15 +143,22 @@ source ~/.bashrc
 # 在 WSL 里生成 keystore
 keytool -genkey -v \
   -keystore ~/poop_app/poop_release.keystore \
-  -alias poop \
+  -alias 你的别名 \
   -keyalg RSA -keysize 2048 \
   -validity 10000 \
-  -dname "CN=poop, OU=poop, O=poop, L=CN, ST=CN, C=CN" \
-  -storepass poop1234 \
-  -keypass poop1234
+  -dname "CN=你的别名, OU=你的别名, O=你的别名, L=CN, ST=CN, C=CN" \
+  -storepass 你的密码 \
+  -keypass 你的密码
 
 # 立即备份到 Windows（防止 WSL 重装丢失）
 cp ~/poop_app/poop_release.keystore /mnt/d/dongyy_project/paid_poop_assistant_fastapi/
+
+# 配置签名密码（signing.env 不会上传 Git）
+cat > /mnt/d/dongyy_project/paid_poop_assistant_fastapi/signing.env << 'EOF'
+KEYSTORE_PASS=你的密码
+KEY_ALIAS=你的别名
+KEY_PASS=你的密码
+EOF
 ```
 
 ### 3.5 将项目复制到 WSL Linux 文件系统
@@ -268,6 +279,14 @@ def _read_version() -> str:
 
 ## 5. buildozer.spec 配置说明
 
+> **⚠️ 安全提示**：`buildozer.spec` 包含签名密码等敏感信息，已加入 `.gitignore`，
+> **不会上传到 GitHub**。项目中提供了 `buildozer.spec.example` 作为模板（密码处为占位符），
+> 首次克隆项目后复制并填入真实值：
+> ```bash
+> cp buildozer.spec.example buildozer.spec
+> # 然后编辑 buildozer.spec，替换「你的密码」「你的别名」「你的用户名」
+> ```
+
 ```ini
 [app]
 title = 带薪拉屎助手
@@ -311,9 +330,9 @@ android.release_artifact = apk
 # ⚠️ 必须加！否则 buildozer android release 会产出 .aab（不能直接安装）
 
 android.keystore = /home/dongyy/poop_app/poop_release.keystore
-android.keyalias = poop
-android.keyalias_passwd = poop1234
-android.keystore_passwd = poop1234
+android.keyalias = 你的别名
+android.keyalias_passwd = 你的密码
+android.keystore_passwd = 你的密码
 # keystore 配置用于自动签名。若 buildozer 签名未生效（产出 *-unsigned.apk），
 # 需手动签名（见问题 8.6）
 
@@ -375,9 +394,9 @@ echo $APKSIGNER
 # 签名
 $APKSIGNER sign \
   --ks ~/poop_app/poop_release.keystore \
-  --ks-key-alias poop \
-  --ks-pass pass:poop1234 \
-  --key-pass pass:poop1234 \
+  --ks-key-alias 你的别名 \
+  --ks-pass pass:你的密码 \
+  --key-pass pass:你的密码 \
   --out ~/poop_app/bin/paidpoopassistant-release.apk \
   ~/poop_app/bin/paidpoopassistant-*-release-unsigned.apk
 
@@ -402,18 +421,22 @@ cp ~/poop_app/bin/*.apk /mnt/d/dongyy_project/paid_poop_assistant_fastapi/bin/
 
 打包过程需要下载 Android SDK、NDK、p4a 依赖等，需要代理。
 
-### WSL 每次启动后重新设置代理
+### WSL 每次启动后重新设置代理(注意修改端口号)
 
 ```bash
 HOST=$(cat /etc/resolv.conf | grep nameserver | awk '{print $2}')
-export http_proxy="http://${HOST}:7890"
-export https_proxy="http://${HOST}:7890"
-export HTTP_PROXY="http://${HOST}:7890"
-export HTTPS_PROXY="http://${HOST}:7890"
+export http_proxy="http://${HOST}:7897"
+export https_proxy="http://${HOST}:7897"
+export HTTP_PROXY="http://${HOST}:7897"
+export HTTPS_PROXY="http://${HOST}:7897"
 
 # 验证
 curl -I https://pypi.org
 ```
+看到返回
+HTTP/1.1 200 Connection established
+HTTP/2 200
+即配置成功
 
 ### 永久配置（写入 ~/.bashrc）
 
@@ -610,15 +633,27 @@ python3 ~/poop_app/patch_manifest.py
 cd ~/poop_app
 buildozer android release
 
-# 步骤 5：若产出 *-unsigned.apk，手动签名
+# 步骤 5：若产出 *-unsigned.apk，手动签名，注意填写对应的版本号
 APKSIGNER=$(find ~/.buildozer -name apksigner 2>/dev/null | head -1)
+echo $APKSIGNER
 $APKSIGNER sign \
   --ks ~/poop_app/poop_release.keystore \
-  --ks-key-alias poop \
-  --ks-pass pass:poop1234 \
-  --key-pass pass:poop1234 \
+  --ks-key-alias 你的别名 \
+  --ks-pass pass:你的密码 \
+  --key-pass pass:你的密码 \
   --out ~/poop_app/bin/paidpoopassistant-release.apk \
   ~/poop_app/bin/paidpoopassistant-*-release-unsigned.apk
+
+# 例：
+`
+$APKSIGNER sign \
+  --ks ~/poop_app/poop_release.keystore \
+  --ks-key-alias 你的别名 \
+  --ks-pass pass:你的密码 \
+  --key-pass pass:你的密码 \
+  --out ~/poop_app/bin/paidpoopassistant-1.0.8-arm64-v8a-release.apk \
+  ~/poop_app/bin/paidpoopassistant-1.0.8-arm64-v8a-release-unsigned.apk
+`
 
 # 步骤 6：复制 APK 回 Windows
 cp ~/poop_app/bin/paidpoopassistant-*-release*.apk \
@@ -626,6 +661,18 @@ cp ~/poop_app/bin/paidpoopassistant-*-release*.apk \
 
 # 步骤 7：传到手机，直接覆盖安装（不需要卸载，数据保留）
 ```
+
+# 脚本一键打包
+
+在 WSL 终端里执行：
+
+bash /mnt/d/dongyy_project/paid_poop_assistant_fastapi/build_apk.sh
+首次运行前先给它执行权限（之后可以 chmod +x 直接跑）：
+
+chmod +x /mnt/d/dongyy_project/paid_poop_assistant_fastapi/build_apk.sh
+之后就可以：
+
+/mnt/d/dongyy_project/paid_poop_assistant_fastapi/build_apk.sh
 
 ### 只清 dists 缓存（代码有大改动时）
 

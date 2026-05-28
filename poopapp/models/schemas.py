@@ -5,6 +5,7 @@ poopapp.models.schemas - Pydantic 数据模型
 """
 
 from pydantic import BaseModel, Field
+from typing import Optional
 
 
 # ─────────────────────────────────────────────────────────────
@@ -66,6 +67,29 @@ class RecordCreate(BaseModel):
         }
 
 
+class RecordUpdate(BaseModel):
+    """更新排便记录的请求体（所有字段可选，仅更新传入的字段）"""
+
+    start_time: Optional[str] = Field(
+        None, description="排便开始时间，格式：YYYY-MM-DD HH:MM:SS"
+    )
+    end_time: Optional[str] = Field(
+        None, description="排便结束时间，格式：YYYY-MM-DD HH:MM:SS"
+    )
+    is_paid: Optional[int] = Field(
+        None, description="是否带薪（1=带薪，0=非带薪），不传则根据 start_time 自动计算"
+    )
+    location: Optional[str] = Field(
+        None, max_length=50, description="排便地点"
+    )
+    status: Optional[str] = Field(
+        None, description="排便状态：顺畅 / 正常 / 艰难"
+    )
+    note: Optional[str] = Field(
+        None, description="备注"
+    )
+
+
 # ─────────────────────────────────────────────────────────────
 #  用户相关模型
 # ─────────────────────────────────────────────────────────────
@@ -88,6 +112,31 @@ class NicknameUpdate(BaseModel):
         max_length=30,
         description="新昵称，不能为空",
         example="厕所战神",
+    )
+
+
+class WorkHoursUpdate(BaseModel):
+    """修改工作时段的请求体"""
+    work_start: str = Field(
+        ...,
+        description="工作开始时间，格式 HH:MM",
+        example="09:00",
+    )
+    work_end: str = Field(
+        ...,
+        description="工作结束时间，格式 HH:MM",
+        example="18:00",
+    )
+
+
+class SalaryUpdate(BaseModel):
+    """修改月薪的请求体"""
+    salary: int = Field(
+        ...,
+        ge=0,
+        le=999999,
+        description="月薪（元），整数",
+        example=2500,
     )
 
 

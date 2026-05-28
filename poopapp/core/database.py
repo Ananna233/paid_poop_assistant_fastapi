@@ -44,9 +44,23 @@ def init_db() -> None:
         CREATE TABLE IF NOT EXISTS user_config (
             user_id     TEXT PRIMARY KEY,
             nickname    TEXT NOT NULL,
-            create_time TEXT NOT NULL
+            create_time TEXT NOT NULL,
+            salary      INTEGER NOT NULL DEFAULT 2500,
+            work_start  TEXT NOT NULL DEFAULT '09:00',
+            work_end    TEXT NOT NULL DEFAULT '18:00'
         )
     """)
+
+    # 兼容旧数据库：补充 salary / work_start / work_end 列
+    for col, definition in [
+        ("salary",     "INTEGER NOT NULL DEFAULT 2500"),
+        ("work_start", "TEXT NOT NULL DEFAULT '09:00'"),
+        ("work_end",   "TEXT NOT NULL DEFAULT '18:00'"),
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE user_config ADD COLUMN {col} {definition}")
+        except sqlite3.OperationalError:
+            pass
 
     # ── 排便记录表 ────────────────────────────────────────────────
     cursor.execute("""
@@ -128,7 +142,7 @@ def create_user(nickname: str = "") -> dict:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
-        "INSERT INTO user_config (user_id, nickname, create_time) VALUES (?, ?, ?)",
+        "INSERT INTO user_config (user_id, nickname, create_time, salary, work_start, work_end) VALUES (?, ?, ?, 2500, '09:00', '18:00')",
         (user_id, real_nickname, now),
     )
     conn.commit()
@@ -146,6 +160,34 @@ def update_nickname(user_id: str, nickname: str) -> bool:
     cursor.execute(
         "UPDATE user_config SET nickname = ? WHERE user_id = ?",
         (new_nickname, user_id),
+    )
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def update_work_hours(user_id: str, work_start: str, work_end: str) -> bool:
+    """更新用户的工作时段（格式 HH:MM）。"""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE user_config SET work_start = ?, work_end = ? WHERE user_id = ?",
+        (work_start, work_end, user_id),
+    )
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def update_salary(user_id: str, salary: int) -> bool:
+    """更新用户的月薪（整数，单位元）。"""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE user_config SET salary = ? WHERE user_id = ?",
+        (salary, user_id),
     )
     affected = cursor.rowcount
     conn.commit()
@@ -283,6 +325,30 @@ def delete_record(record_id: int) -> bool:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM records WHERE id = ?", (record_id,))
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def update_record(record_id: int, **kwargs) -> bool:
+    """
+    更新指定记录的字段。仅更新传入的字段。
+
+    Args:
+        record_id: 记录主键 ID
+        **kwargs: 要更新的字段名和值
+
+    Returns:
+        True=更新成功，False=记录不存在或无变更
+    """
+    if not kwargs:
+        return False
+    conn = get_connection()
+    cursor = conn.cursor()
+    set_clause = ", ".join(f"{k} = ?" for k in kwargs)
+    values = list(kwargs.values()) + [record_id]
+    cursor.execute(f"UPDATE records SET {set_clause} WHERE id = ?", values)
     affected = cursor.rowcount
     conn.commit()
     conn.close()
